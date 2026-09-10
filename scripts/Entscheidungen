@@ -1,0 +1,10 @@
+# Datenentscheidungen – Log
+
+## Composition-Index
+- Basisjahr für fixe Sektorgewichte: 2019 (letztes unverzerrtes Vorkriegsjahr,
+  2020 wegen Corona ausgeschlossen)
+- EXIOBASE-Version: 3.9.6 (Zenodo DOI 10.5281/zenodo.15689391)
+- pxp statt ixi (200 Produktsektoren)
+- CO2-Definition: fossil, exkl. Biogen/LULUCF (4 von 7 Stressor-Zeilen)
+- Fallback für CO2>0/Output=0: sektorspezifischer Regionsdurchschnitt
+  (betraf 92/9800 Fälle, v.a. TW, WE)
