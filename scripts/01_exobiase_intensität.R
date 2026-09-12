@@ -99,6 +99,8 @@ intensity[is.infinite(co2_intensity), co2_intensity := avg_intensity]
 saveRDS(intensity[, .(region, sector, co2_intensity)], 
         "C:/Masterarbeit_Daten/Aufbereitet/exio_2019_composition_weights.rds")
 
+uniqueN(intensity$sector)
+
 
 
 
