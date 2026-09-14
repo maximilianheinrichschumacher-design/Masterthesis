@@ -19,3 +19,13 @@
   -> EXIOBASE-Produktname ("Paddy rice" etc.), beide Teile jetzt aus
   offiziellen EXIOBASE-Quellen (kein manueller stringdist-Fallback mehr
   nötig, ursprünglicher CPC-Zwischenschritt über WITS damit hinfällig).
+  
+  
+## BACI Aktualisiert 
+- jetzt die Version von HS96 damit das Mergen von Exiobase moeglich ist.
+- territorial co2 überprueft von 1850 bis 2024 fuer ueber 200 verschiedene länder 
+- ausserdem territorial co2 ueberprueft 
+- angefangen die energie daten zu betrachten.
+
+# naechste schritte sind die paneldaten zusammen 
+zufuehren und die jeweiligen indexe zu bilden

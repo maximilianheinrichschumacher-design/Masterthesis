@@ -11,9 +11,9 @@
 ##################################################
 library(data.table)
 
-data_dir <- "C:/Masterarbeit_Daten/Trade/BACI/BACI_HS92_V202601" 
+data_dir <- "C:/Masterarbeit_Daten/Trade"
 
-baci_2019 <- fread(file.path(data_dir, "BACI_HS92_Y2019_V202601.csv"))
+baci_2019 <- fread(file.path(data_dir, "BACI_HS96_Y2019_V202601.csv"))
 
 head(baci_2019)
 str(baci_2019)
@@ -38,20 +38,20 @@ str(country_codes)
 uniqueN(baci_2019$k)
 
 
-product_codes <- fread(file.path(data_dir, "product_codes_HS92_V202601.csv"))
+product_codes <- fread(file.path(data_dir, "product_codes_HS96_V202601.csv"))
 head(product_codes)
 str(product_codes)
 
 
 #funktione schreiben um einfach alle baci jahres daten zu laden und zusammenzufuehren.
 load_baci_year <- function(year) {
-  file <- file.path(data_dir, paste0("BACI_HS92_Y", year, "_V202601.csv"))
+  file <- file.path(data_dir, paste0("BACI_HS96_Y", year, "_V202601.csv"))
   dt <- fread(file)
   dt[, k := sprintf("%06d", k)]
   return(dt)
 }
 
-years <- 1995:2024
+years <- 1996:2024
 
 baci_list <- lapply(years, load_baci_year)
 baci_full <- rbindlist(baci_list)
@@ -72,7 +72,7 @@ produkt_shift[iso3c == "XXX"][order(year)]
 
 rus_code <- country_codes[grepl("Russia", country_name, ignore.case = TRUE)]$country_code
 
-dt_test <- fread(file.path(data_dir, "BACI_HS92_Y2019_V202601.csv"))
+dt_test <- fread(file.path(data_dir, "BACI_HS96_Y2019_V202601.csv"))
 dt_test[, k := sprintf("%06d", k)]
 
 exposure_2019 <- dt_test[j == rus_code, .(imports_from_rus = sum(v)), by = .(i, t)]
