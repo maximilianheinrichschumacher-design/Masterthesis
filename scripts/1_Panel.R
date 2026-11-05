@@ -1,20 +1,28 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
 # Script: build_panel.R
-# Purpose: Build the country x month estimation panel (2015-2024)
+# Purpose: Build the country x month estimation panel
 #
-# Output: final_panel, one row per country x month, with
-#   - outcomes (Ember, monthly)
-#   - pre-war exposure and controls (2017-2019 averages, time-invariant)
+# Output:
+#   final_panel      one row per country x month, all available months, with
+#                    outcomes, weather controls and country-level pre-war
+#                    variables for several base periods
+#   ember_annual     annual Ember ingredients per country x year
+#   eurostat_annual  annual Eurostat ingredients per country x year
+#   build_country_vars()  builds pre-war variables for any base period
+#
+# Design choices kept flexible (decided in the analysis, not here):
+#   - base period of the exposure index and pre-war controls
+#   - estimation period (main_period flags 2015-2024, data are not cut)
 #
 # Structure:
 #   0. Setup
 #   1. Eurostat data (annual)
 #   2. Ember electricity data (monthly)
-#   3. Monthly panel (wide)
-#   4. Pre-war variables from Ember (2017-2019)
-#   5. Pre-war variables from Eurostat (2017-2019)
-#   6. Exposure index and country-level table
+#   3. Monthly panel (wide) incl. weather
+#   4. Annual ingredients from Ember (country x year)
+#   5. Annual ingredients from Eurostat (country x year)
+#   6. Country-level pre-war variables for chosen base periods
 #   7. Final panel
 #   8. Checks
 #   9. Save
@@ -32,13 +40,27 @@ library(readr)
 library(janitor)
 library(lubridate)
 library(countrycode)
+library(purrr)
+library(stringr)
 
-# Sample period and pre-war base period (see exposé)
-sample_years <- 2015:2024
-prewar_years <- 2017:2019
+# Main estimation period (see exposé). Used only to flag months, not to cut
+# the data, so extended periods remain available for robustness.
+main_period_years <- 2015:2024
+
+# Base periods for the pre-war variables (see section 6).
+# Main specification first; the others are robustness variants.
+base_periods <- list(
+  main = list(years = 2017:2019, suffix = ""),
+  b1519 = list(years = 2015:2019, suffix = "_1519"),
+  b19   = list(years = 2019,      suffix = "_19")
+)
 
 # Countries excluded as directly affected by the war (ISO-3)
 excluded_countries <- c("RUS", "UKR", "BLR")
+
+# Countries with no Russian gas dependence for structural reasons
+# (e.g. net exporters). Fill in after inspecting check 8.4.
+structural_zero <- c()   # e.g. c("NOR")
 
 
 ################################################################################
@@ -194,21 +216,20 @@ electricity_data <- read_delim(
   clean_names() |>
   rename(geo = area) |>
   mutate(
-    date  = dmy(date),   # text date to Date (first of month)
+    date  = dmy(date),   # text date to Date
     year  = year(date),
     month = month(date)  # calendar month 1-12, used for country x month FE
   )
 
-# Keep individual countries only: drops EU and regional aggregates,
-# war-affected countries, and months outside the sample period.
+# Keep individual countries only: drops EU and regional aggregates and
+# war-affected countries. All available months are kept.
 country_rows <- electricity_data |>
   filter(area_type == "Country or economy",
-         !iso_3_code %in% excluded_countries,
-         year %in% sample_years)
+         !iso_3_code %in% excluded_countries)
 
 
 ################################################################################
-# 3. Monthly panel (wide)
+# 3. Monthly panel (wide) incl. weather
 ################################################################################
 
 # Sources kept as panel variables (values of electricity_source).
@@ -273,8 +294,7 @@ weather_raw <- era5_files |>
   mutate(variable = str_extract(file, "(?<=T639_)[A-Z]{3}")) |>
   pivot_longer(cols = -c(file, Date, variable),
                names_to = "iso2", values_to = "value") |>
-  mutate(year = year(Date), month = month(Date)) |>
-  filter(year %in% sample_years)
+  mutate(year = year(Date), month = month(Date))
 
 # Aggregate to country x month. If the files are already monthly, this
 # leaves the values unchanged (one value per group). If they are daily,
@@ -310,75 +330,117 @@ monthly <- monthly |>
 
 
 ################################################################################
-# 4. Pre-war variables from Ember (2017-2019)
+# 4. Annual ingredients from Ember (country x year)
 ################################################################################
-# Generation-weighted shares: total TWh over the three years divided by
-# total generation, rather than the mean of monthly percentages.
+# Annual TWh totals, kept for all years. Base-period shares are formed in
+# section 6 as sum(TWh source) / sum(TWh total) over the chosen years,
+# i.e. generation-weighted rather than the mean of monthly percentages.
 
-prewar_ember <- monthly |>
-  filter(year %in% prewar_years) |>
-  group_by(iso_3_code) |>
+ember_annual <- monthly |>
+  group_by(iso_3_code, year) |>
   summarise(
-    gas_share_gen_pre  = sum(generation_t_wh_gas,        na.rm = TRUE) /
-      sum(generation_t_wh_total_generation, na.rm = TRUE),
-    coal_share_gen_pre = sum(generation_t_wh_coal,       na.rm = TRUE) /
-      sum(generation_t_wh_total_generation, na.rm = TRUE),
-    ren_share_gen_pre  = sum(generation_t_wh_renewables, na.rm = TRUE) /
-      sum(generation_t_wh_total_generation, na.rm = TRUE),
-    n_months_pre       = n(),   # should be 36
+    gen_total_twh = sum(generation_t_wh_total_generation, na.rm = TRUE),
+    gen_gas_twh   = sum(generation_t_wh_gas,              na.rm = TRUE),
+    gen_coal_twh  = sum(generation_t_wh_coal,             na.rm = TRUE),
+    gen_ren_twh   = sum(generation_t_wh_renewables,       na.rm = TRUE),
+    n_months      = n(),   # 12 for complete years
     .groups = "drop"
   )
 
 
 ################################################################################
-# 5. Pre-war variables from Eurostat (2017-2019)
+# 5. Annual ingredients from Eurostat (country x year)
 ################################################################################
-# Annual values averaged over the base period. Shares converted to 0-1.
+# Shares converted to 0-1. Kept for all available years.
 
-prewar_eurostat <- eurostat_panel |>
-  filter(time %in% prewar_years) |>
-  group_by(iso3) |>
-  summarise(
-    ru_share_gas_pre   = mean(gas_dep_ru, na.rm = TRUE) / 100,
-    coal_cap_share_pre = mean(cap_c0000 / cap_total, na.rm = TRUE),
-    oil_share_ru_pre   = mean(oil_share_ru_pct,  na.rm = TRUE) / 100,
-    coal_share_ru_pre  = mean(coal_share_ru_pct, na.rm = TRUE) / 100,
-    .groups = "drop"
-  ) |>
-  # mean() of only NAs returns NaN; convert to NA
-  mutate(across(where(is.numeric), ~ ifelse(is.nan(.), NA, .)))
+eurostat_annual <- eurostat_panel |>
+  transmute(
+    iso_3_code     = iso3,
+    year           = time,
+    ru_share_gas   = gas_dep_ru / 100,        # Russian share of gas supply
+    coal_cap_share = cap_c0000 / cap_total,   # coal share of capacity
+    oil_share_ru   = oil_share_ru_pct  / 100, # Russian share of oil imports
+    coal_share_ru  = coal_share_ru_pct / 100  # Russian share of coal imports
+  )
 
 
 ################################################################################
-# 6. Exposure index and country-level table
+# 6. Country-level pre-war variables for chosen base periods
 ################################################################################
+# build_country_vars() averages the annual ingredients over any set of base
+# years, builds the exposure index E_i = RU_i x G_i and standardises it.
+# suffix is appended to all variable names (e.g. "_1519"), so several
+# base periods can sit side by side in the panel.
 
-# Countries with no Russian gas dependence for structural reasons
-# (e.g. net exporters). Fill in after inspecting the NA list in section 8.
-structural_zero <- c()   # e.g. c("NOR")
+build_country_vars <- function(base_years, suffix = "") {
+  
+  # Ember part: generation-weighted shares over the base years
+  ember_part <- ember_annual |>
+    filter(year %in% base_years) |>
+    group_by(iso_3_code) |>
+    summarise(
+      gas_share_gen_pre  = sum(gen_gas_twh)  / sum(gen_total_twh),
+      coal_share_gen_pre = sum(gen_coal_twh) / sum(gen_total_twh),
+      ren_share_gen_pre  = sum(gen_ren_twh)  / sum(gen_total_twh),
+      n_months_pre       = sum(n_months),   # should be 12 x number of years
+      .groups = "drop"
+    )
+  
+  # Eurostat part: mean of annual values over the base years
+  eurostat_part <- eurostat_annual |>
+    filter(year %in% base_years) |>
+    group_by(iso_3_code) |>
+    summarise(across(c(ru_share_gas, coal_cap_share, oil_share_ru, coal_share_ru),
+                     ~ mean(.x, na.rm = TRUE),
+                     .names = "{.col}_pre"),
+              .groups = "drop") |>
+    # mean() of only NAs returns NaN; convert to NA
+    mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA, .x)))
+  
+  ember_part |>
+    inner_join(eurostat_part, by = "iso_3_code") |>
+    mutate(
+      exp_zero_flag    = iso_3_code %in% structural_zero,
+      ru_share_gas_pre = ifelse(exp_zero_flag, 0, ru_share_gas_pre),
+      exposure         = ru_share_gas_pre * gas_share_gen_pre
+    ) |>
+    # Countries with non-missing exposure for this base period
+    filter(!is.na(exposure)) |>
+    # Standardised on the countries available for this base period
+    mutate(exposure_std = as.numeric(scale(exposure))) |>
+    rename_with(~ paste0(.x, suffix), -iso_3_code)
+}
 
-country_vars <- prewar_ember |>
-  inner_join(prewar_eurostat, by = c("iso_3_code" = "iso3")) |>
-  mutate(
-    exp_zero_flag    = iso_3_code %in% structural_zero,
-    ru_share_gas_pre = ifelse(exp_zero_flag, 0, ru_share_gas_pre),
-    # Exposure E_i = RU_i x G_i
-    exposure         = ru_share_gas_pre * gas_share_gen_pre
-  ) |>
-  # Main sample: countries with non-missing exposure
-  filter(!is.na(exposure)) |>
-  # Standardise on the main sample: mean 0, SD 1
-  mutate(exposure_std = as.numeric(scale(exposure)))
+# One country-level table per base period defined in section 0
+country_vars_list <- map(base_periods,
+                         ~ build_country_vars(.x$years, .x$suffix))
+
+# Main specification (defines the main sample)
+country_vars <- country_vars_list$main
 
 
 ################################################################################
 # 7. Final panel
 ################################################################################
-# inner_join keeps only countries with both Ember and Eurostat data
-# (main sample as defined in the exposé).
+# inner_join with the main base period defines the main sample (countries
+# with both Ember and Eurostat data). Robustness base periods are added with
+# left_join, so they can be NA for countries missing in that period.
 
 final_panel <- monthly |>
-  inner_join(country_vars, by = "iso_3_code") |>
+  inner_join(country_vars, by = "iso_3_code")
+
+for (p in setdiff(names(country_vars_list), "main")) {
+  final_panel <- final_panel |>
+    left_join(country_vars_list[[p]], by = "iso_3_code")
+}
+
+final_panel <- final_panel |>
+  mutate(
+    # Outcome: coal share of fossil generation
+    coal_share_fossil = generation_t_wh_coal / generation_t_wh_fossil,
+    # Flag for the main estimation period (data outside it are kept)
+    main_period = year %in% main_period_years
+  ) |>
   arrange(geo, date)
 
 
@@ -389,18 +451,23 @@ final_panel <- monthly |>
 # 8.1 Duplicated country-months: should return zero rows
 final_panel |> count(iso_3_code, date) |> filter(n > 1)
 
-# 8.2 Months per country: should be 120 (2015-2024)
-final_panel |> count(geo) |> print(n = Inf)
+# 8.2 Months per country in the main period: should be 120
+final_panel |> filter(main_period) |> count(geo) |> print(n = Inf)
 
-# 8.3 Countries dropped when joining Ember and Eurostat
+# 8.3 Countries dropped when joining Ember and Eurostat (main base period)
 setdiff(unique(monthly$iso_3_code), country_vars$iso_3_code)
 
-# 8.4 Countries with missing Russian gas share before the structural-zero
-#     decision: candidates for structural_zero (section 6)
-prewar_eurostat |> filter(is.na(ru_share_gas_pre)) |> pull(iso3)
+# 8.4 Countries without a Russian gas share in the main base period:
+#     candidates for structural_zero (section 0)
+eurostat_annual |>
+  filter(year %in% base_periods$main$years) |>
+  group_by(iso_3_code) |>
+  summarise(all_missing = all(is.na(ru_share_gas)), .groups = "drop") |>
+  filter(all_missing) |>
+  pull(iso_3_code)
 
-# 8.5 Pre-war months per country: should be 36
-prewar_ember |> filter(n_months_pre != 36)
+# 8.5 Incomplete base-period coverage (n_months_pre should be 12 x years)
+country_vars |> filter(n_months_pre != 12 * length(base_periods$main$years))
 
 # 8.6 Missing values per column
 final_panel |> summarise(across(everything(), ~ sum(is.na(.)))) |> t()
@@ -409,7 +476,17 @@ final_panel |> summarise(across(everything(), ~ sum(is.na(.)))) |> t()
 summary(final_panel$ci_gen)
 summary(country_vars$exposure)
 
-# 8.8 Individual sources add up to total generation (diff close to 0)
+# 8.8 Countries without weather data (should be none)
+final_panel |> filter(is.na(hdd)) |> distinct(geo)
+summary(final_panel[, c("hdd", "cdd", "edd", "wind_pot", "solar_pot", "precip")])
+
+# 8.9 How similar are the exposure measures across base periods?
+final_panel |>
+  distinct(iso_3_code, exposure, exposure_1519, exposure_19) |>
+  select(-iso_3_code) |>
+  cor(use = "pairwise.complete.obs")
+
+# 8.10 Individual sources add up to total generation (diff close to 0)
 country_rows |>
   mutate(gen = as.numeric(gsub(",", ".", generation_t_wh))) |>
   group_by(iso_3_code, date) |>
@@ -423,7 +500,11 @@ country_rows |>
 ################################################################################
 # 9. Save
 ################################################################################
+# The annual tables are saved too, so further base periods can be built in
+# the analysis with build_country_vars() without rerunning the downloads.
 
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
-saveRDS(final_panel,  "data/processed/final_panel.rds")
-saveRDS(country_vars, "data/processed/country_vars.rds")
+saveRDS(final_panel,     "data/processed/final_panel.rds")
+saveRDS(country_vars,    "data/processed/country_vars.rds")
+saveRDS(ember_annual,    "data/processed/ember_annual.rds")
+saveRDS(eurostat_annual, "data/processed/eurostat_annual.rds")
