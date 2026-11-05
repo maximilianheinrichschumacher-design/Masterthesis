@@ -257,10 +257,56 @@ intensity <- country_rows |>
 monthly <- electricity_wide |>
   left_join(intensity, by = c("geo", "date"))
 
-# ---- 3.3 Weather controls (ERA5) ---------------------------------------------
-# To be added: join monthly degree days, wind and solar potential and
-# precipitation by iso_3_code and date, e.g.
-# monthly <- monthly |> left_join(weather, by = c("iso_3_code", "date"))
+# ---- 3.3 Weather controls (ERA5, Copernicus) ---------------------------------
+# One CSV per variable; the variable code follows "T639_" in the file name.
+# Each file has a Date column and one column per country (ISO-2 codes).
+#   HDD / CDD / EDD: heating / cooling / energy degree days (°C)
+#   WON: onshore wind potential, SPV: solar PV potential
+#   IWP: capacity-weighted precipitation
+
+era5_files <- list.files("C:/Masterarbeit_Daten/06. Era5/",
+                         pattern = "\\.csv$", full.names = TRUE)
+
+weather_raw <- era5_files |>
+  set_names(basename(era5_files)) |>
+  map_dfr(~ read_csv(.x, comment = "#", show_col_types = FALSE), .id = "file") |>
+  mutate(variable = str_extract(file, "(?<=T639_)[A-Z]{3}")) |>
+  pivot_longer(cols = -c(file, Date, variable),
+               names_to = "iso2", values_to = "value") |>
+  mutate(year = year(Date), month = month(Date)) |>
+  filter(year %in% sample_years)
+
+# Aggregate to country x month. If the files are already monthly, this
+# leaves the values unchanged (one value per group). If they are daily,
+# degree days and precipitation are summed and potentials are averaged.
+# No na.rm: a missing day gives NA for the month instead of a biased value.
+weather <- weather_raw |>
+  group_by(iso2, year, month, variable) |>
+  summarise(value = if (first(variable) %in% c("HDD", "CDD", "EDD", "IWP"))
+    sum(value) else mean(value),
+    n_obs = n(),
+    .groups = "drop")
+
+# Check: n_obs = 1 for monthly files, 28-31 for daily files
+weather |> count(variable, n_obs)
+
+weather <- weather |>
+  select(-n_obs) |>
+  pivot_wider(names_from = variable, values_from = value) |>
+  rename(hdd       = HDD,
+         cdd       = CDD,
+         edd       = EDD,
+         wind_pot  = WON,
+         solar_pot = SPV,
+         precip    = IWP) |>
+  # ISO-2 to ISO-3 for the join with Ember (Kosovo has no official code)
+  mutate(iso_3_code = countrycode(iso2, origin = "iso2c", destination = "iso3c",
+                                  custom_match = c("XK" = "XKX"))) |>
+  filter(!is.na(iso_3_code)) |>
+  select(-iso2)
+
+monthly <- monthly |>
+  left_join(weather, by = c("iso_3_code", "year", "month"))
 
 
 ################################################################################
