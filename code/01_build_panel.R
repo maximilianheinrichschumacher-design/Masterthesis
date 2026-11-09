@@ -1,6 +1,6 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: build_panel.R
+# Script: 01_build_panel.R
 # Purpose: Build the country x month estimation panel
 #
 # Output:
@@ -33,34 +33,9 @@
 # 0. Setup
 ################################################################################
 
-library(eurostat)
-library(dplyr)
-library(tidyr)
-library(readr)
-library(janitor)
-library(lubridate)
-library(countrycode)
-library(purrr)
-library(stringr)
-
-# Main estimation period (see exposé). Used only to flag months, not to cut
-# the data, so extended periods remain available for robustness.
-main_period_years <- 2015:2024
-
-# Base periods for the pre-war variables (see section 6).
-# Main specification first; the others are robustness variants.
-base_periods <- list(
-  main = list(years = 2017:2019, suffix = ""),
-  b1519 = list(years = 2015:2019, suffix = "_1519"),
-  b19   = list(years = 2019,      suffix = "_19")
-)
-
-# Countries excluded as directly affected by the war (ISO-3)
-excluded_countries <- c("RUS", "UKR", "BLR")
-
-# Countries with no Russian gas dependence for structural reasons
-# (e.g. net exporters). Fill in after inspecting check 8.4.
-structural_zero <- c()   # e.g. c("NOR")
+# Packages, paths and design settings (main_period_years, base_periods,
+# excluded_countries, structural_zero) are defined in 00_setup.R.
+source("code/00_setup.R")
 
 
 ################################################################################
@@ -210,7 +185,7 @@ eurostat_panel <- eurostat_panel |>
 # comma as decimal mark for most numeric columns).
 
 electricity_data <- read_delim(
-  "C:/Masterarbeit_Daten/01. European Electricity Generation and Emissions 2015–2026/release_generation_monthly_lower.csv",
+  path_ember,
   delim = ";"
 ) |>
   clean_names() |>
@@ -285,7 +260,7 @@ monthly <- electricity_wide |>
 #   WON: onshore wind potential, SPV: solar PV potential
 #   IWP: capacity-weighted precipitation
 
-era5_files <- list.files("C:/Masterarbeit_Daten/06. Era5/",
+era5_files <- list.files(path_era5,
                          pattern = "\\.csv$", full.names = TRUE)
 
 weather_raw <- era5_files |>
@@ -411,7 +386,7 @@ build_country_vars <- function(base_years, suffix = "") {
     rename_with(~ paste0(.x, suffix), -iso_3_code)
 }
 
-# One country-level table per base period defined in section 0
+# One country-level table per base period defined in 00_setup.R
 country_vars_list <- map(base_periods,
                          ~ build_country_vars(.x$years, .x$suffix))
 
@@ -458,7 +433,7 @@ final_panel |> filter(main_period) |> count(geo) |> print(n = Inf)
 setdiff(unique(monthly$iso_3_code), country_vars$iso_3_code)
 
 # 8.4 Countries without a Russian gas share in the main base period:
-#     candidates for structural_zero (section 0)
+#     candidates for structural_zero (00_setup.R)
 eurostat_annual |>
   filter(year %in% base_periods$main$years) |>
   group_by(iso_3_code) |>
@@ -503,8 +478,7 @@ country_rows |>
 # The annual tables are saved too, so further base periods can be built in
 # the analysis with build_country_vars() without rerunning the downloads.
 
-dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
-saveRDS(final_panel,     "data/processed/final_panel.rds")
-saveRDS(country_vars,    "data/processed/country_vars.rds")
-saveRDS(ember_annual,    "data/processed/ember_annual.rds")
-saveRDS(eurostat_annual, "data/processed/eurostat_annual.rds")
+saveRDS(final_panel,     file.path(dir_processed, "final_panel.rds"))
+saveRDS(country_vars,    file.path(dir_processed, "country_vars.rds"))
+saveRDS(ember_annual,    file.path(dir_processed, "ember_annual.rds"))
+saveRDS(eurostat_annual, file.path(dir_processed, "eurostat_annual.rds"))

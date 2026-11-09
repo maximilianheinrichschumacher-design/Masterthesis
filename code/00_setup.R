@@ -1,0 +1,62 @@
+################################################################################
+# Master's thesis: Russian gas exposure and carbon intensity of electricity
+# Script: 00_setup.R
+# Purpose: Packages, paths and design settings shared by all scripts.
+#          Every other script starts with source("code/00_setup.R").
+#
+# Change paths and design choices HERE only, never inside the other scripts.
+# All paths are relative to the project root (open Masterthesis.Rproj).
+################################################################################
+
+
+# ---- Packages ----------------------------------------------------------------
+library(eurostat)
+library(dplyr)
+library(tidyr)
+library(readr)
+library(janitor)
+library(lubridate)
+library(countrycode)
+library(purrr)
+library(stringr)
+
+
+# ---- Paths -------------------------------------------------------------------
+# Raw downloads live outside the repository (too large for Git).
+# If you move them, change only raw_dir.
+raw_dir <- "C:/Masterarbeit_Daten"
+
+path_ember <- file.path(raw_dir,
+  "01. European Electricity Generation and Emissions 2015–2026",
+  "release_generation_monthly_lower.csv")
+path_era5  <- file.path(raw_dir, "06. Era5")
+
+# Outputs inside the project
+dir_processed <- "data/processed"
+dir_figures   <- "output/figures"
+dir_tables    <- "output/tables"
+
+for (d in c(dir_processed, dir_figures, dir_tables)) {
+  dir.create(d, recursive = TRUE, showWarnings = FALSE)
+}
+
+
+# ---- Design settings ---------------------------------------------------------
+# Main estimation period (see exposé). Used only to flag months, not to cut
+# the data, so extended periods remain available for robustness.
+main_period_years <- 2015:2024
+
+# Base periods for the pre-war variables (see 01_build_panel.R section 6).
+# Main specification first; the others are robustness variants.
+base_periods <- list(
+  main  = list(years = 2017:2019, suffix = ""),
+  b1519 = list(years = 2015:2019, suffix = "_1519"),
+  b19   = list(years = 2019,      suffix = "_19")
+)
+
+# Countries excluded as directly affected by the war (ISO-3)
+excluded_countries <- c("RUS", "UKR", "BLR")
+
+# Countries with no Russian gas dependence for structural reasons
+# (e.g. net exporters). Fill in after inspecting check 8.4 in 01_build_panel.R.
+structural_zero <- c()   # e.g. c("NOR")

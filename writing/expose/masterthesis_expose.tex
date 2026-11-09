@@ -1,0 +1,143 @@
+\documentclass[12pt, a4paper,parskip=half]{scrartcl} 
+
+% --- Schrift, Sprache & Typografie ---
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{newtxtext, newtxmath}
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% --- Layout & Formatierung ---
+\usepackage[top=25mm, bottom=25mm, left=25mm, right=25mm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{pdflscape}
+
+
+% --- Mathe, Einheiten & Farben ---
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{dsfont}  
+
+% --- Bilder, Tabellen & Floats ---
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+
+% --- Literaturverzeichnis ---
+\usepackage[backend=biber, style=authoryear, maxnames=2]{biblatex}
+\addbibresource{literatur.bib}
+
+% --- Hyperref immer als letztes laden! ---
+\usepackage{hyperref}
+\usepackage{graphicx} % Required for inserting images
+
+\title{Exposé: Master’s Thesis}
+\author{Maximilian Heinrich Schumacher}
+\date{October 2026}
+
+\begin{document}
+
+\maketitle
+
+\section*{Research Question}
+
+How does the breakdown of Russian-European energy relations impact the carbon intensity of electricity generation within European countries? Does a higher pre-war exposure to Russian gas lead to increased fuel switching from gas to coal after February 2022, and therefore higher carbon intensity of electricity generation?
+
+
+\subsection*{Motivation:}
+
+Russia's invasion of Ukraine in February 2022 triggered what the International Energy Agency called the first truly global energy crisis \parencite*{iea2022}, which, unlike the oil shocks of the 1970s, involved all fossil fuels. For European natural gas, real prices reached all-time highs. The debate concerned not only affordability but also the physical availability of supply, as Russia curtailed deliveries to several European countries. This suggests that the adjustment to relative prices is limited by physical constraints, such as pipelines, storage and LNG terminals. If highly exposed countries substitute missing gas with coal, the breakdown of Russian--European energy relations could undermine European climate targets.
+
+\subsection*{Which research this builds on:}
+
+This thesis connects three strands of literature. First, recent work studies how Europe adjusted to the loss of Russian gas. \textcite{moll2023} show that Germany reduced its gas consumption by about 20 percent in 2022, mainly in industry and households, at moderate economic cost, and \textcite{ruhnau2023} quantify the sources of these savings. Second, a literature on fuel switching shows that relative fuel prices are a key driver of power-sector emissions: cheap shale gas displaced coal in the United States \parencite{cullen2017, fell2018}, and the emission effect of the UK carbon tax depended mainly on the relative prices of coal and gas \parencite{abrell2022}. Closest to this thesis, \textcite{liebensteiner2026} find that coal-fired generation in six EU countries rose by 23 percent on crisis days when coal was cheaper than gas. Third, the design builds on exposure designs, which exploit cross-sectional variation in pre-determined exposure to a common shock \parencite{goldsmithpinkham2020}. While existing work focuses on the common price channel or on single countries, this thesis estimates how the response varied with pre-war dependence on Russian gas across about 30 European countries, and tests whether supply exposure matters beyond the common price shock.
+
+\section*{Identification Mechanisms}
+
+To estimate how the 2022 gas supply shock affected countries differentially, I use a difference-in-differences event study with continuous treatment intensity, an exposure design in the spirit of shift-share designs. The analysis is based on a country-month panel of 31 European countries for 2015–2024. The main sample comprises all countries for which both pre-war gas dependence (Eurostat) and monthly electricity data are available. The electricity data come from Ember. Russia, Ukraine and Belarus are excluded as countries directly affected by the war, as are aggregates and countries lacking data in one of the two sources. Sensitivity to sample composition is assessed with extended and restricted samples.
+
+The main dependent variable is the carbon intensity of electricity generation, measured in grams of CO2-equivalent per kilowatt-hour (gCO2e/kWh) and taken from Ember’s monthly electricity data. The measure is not a direct measurement of emissions at the power plant. It is modelled: generation by source is multiplied by lifecycle emission factors, which cover the supply chain of each technology (for example fuel extraction and the construction of wind and solar plants) and express other greenhouse gases in CO2-equivalents. If I can find the necessary data, I will also construct a direct combustion intensity based on generation by source and published direct emission factors. This will allow me to test whether the results depend on the lifecycle definition.
+
+Because the shock, comprising surging gas prices, reduced economic activity and heightened uncertainty, affected the entire continent, there is no untreated control group. A binary comparison would require an arbitrary threshold and would contrast partially treated countries. Instead, I exploit cross-country variation in pre-determined exposure. The exposure index multiplies a country’s pre-war Russian share of gas supply by the share of natural gas in its pre-war electricity generation, both averaged over 2017–2019. Formally, $E_i = \overline{RU}_i \times \overline{G}_i$, where $\overline{RU}_i$ is the pre-war Russian share of country $i$'s gas supply and $\overline{G}_i$ the pre-war share of gas in its electricity generation (both 2017--2019 averages). Countries with no net gas imports (e.g. net exporters) are assigned zero exposure where the absence of dependence is structural; these cases are flagged and tested in a robustness check. The window excludes 2020 and 2021 to avoid pandemic-related demand anomalies and the gas price increases that preceded the invasion, so that the index reflects pre-existing dependence.
+
+Country-by-calendar-month fixed effects remove permanent differences and seasonality, and month fixed effects absorb the common component of the shock, in particular the gas price. The estimated coefficients therefore capture the differential effect of exposure relative to less exposed countries, not the aggregate effect of the shock. They have a causal interpretation if, conditional on pre-war characteristics, countries with different exposure would have developed in parallel without the shock. To isolate the effect of exposure from other pre-war differences between countries, the main specification controls for the shares of coal and renewables in electricity generation and the installed coal capacity relative to total capacity, each averaged over 2017–2019 and interacted with time. The capacity control is needed because a switch to coal-fired generation presupposes that a country has the capacity to do so. A remaining concern is that exposure partly reflects the stronger reaction of gas-intensive countries to the common gas price increase. In a robustness check, I therefore add the gas share and the Russian share separately, each interacted with time; the exposure coefficient is then identified from their interaction, that is, from whether Russian dependence matters more in gas-intensive countries.
+
+To assess robustness, I use alternative exposure measures (a dummy for direct pipeline connections to Russia; Russian gas relative to aggregate primary energy consumption, or dependence on Russian coal/oil) and alternative base years (e.g. 2015–2019; 2019 only).
+
+\subsection*{Model}
+The resulting model looks like the following: 
+
+\begin{equation}\label{eq:eventstudy}
+\begin{aligned}
+Y_{it} ={}& \alpha_{i,m(t)} + \lambda_t
++ \sum_{\tau \notin \mathcal{T}_0} \beta_\tau \bigl( E_i \cdot \mathds{1}[t=\tau] \bigr) \\
+&+ \sum_{k=1}^{K} \sum_{\tau \notin \mathcal{T}_0} \delta_{k\tau} \bigl( Z_{ik} \cdot \mathds{1}[t=\tau] \bigr)
++ W_{it}'\gamma + \varepsilon_{it}
+\end{aligned}
+\end{equation}
+
+where
+\begin{itemize}
+  \item $Y_{it}$ is the outcome of country $i$ in month $t$;
+  \item $E_i$ is the pre-war exposure index of country $i$, standardised to mean zero and unit variance on the main sample;
+  \item $\alpha_{i,m(t)}$ is a country-by-calendar-month fixed effect ($m(t) \in \{1,\dots,12\}$), which absorbs permanent differences and country-specific seasonality;
+  \item $\lambda_t$ is a month fixed effect, which absorbs the common component of the shock, in particular the gas price;
+  \item $\beta_\tau$ are the coefficients of interest: the differential change of the outcome in month $\tau$, relative to the reference months $\mathcal{T}_0$, per standard deviation of exposure;
+  \item $Z_{ik}$ are the pre-war characteristics of the main specification (2017--2019 averages): the shares of coal and renewables in generation and the coal capacity share;
+  \item $W_{it}$ are monthly weather controls (degree days, wind and solar potential, precipitation); and
+  \item $K$ is the number of pre-war characteristics $Z_{ik}$.
+\end{itemize}
+
+The set of reference months $\mathcal{T}_0$ consists of the twelve months of 2019, because gas prices already rose in the second half of 2021. A static specification, which restricts $\beta_\tau = 0$ before March 2022 and $\beta_\tau = \beta$ afterwards, summarises the average effect. Pre-trends in the event study, placebo dates and a sensitivity analysis for parallel trends assess the identifying assumption. Standard errors are clustered by country; because the number of clusters is small, I will complement them with the wild cluster bootstrap. The short run is defined as 2022--2023. 
+
+\subsection*{Outcomes and Mechanism}
+
+Equation~\eqref{eq:eventstudy} is estimated separately for each of the following outcomes, with an identical right-hand side and on the same country-months:
+\begin{itemize}
+  \item the carbon intensity of electricity generation (main outcome);
+  \item coal generation and gas generation (TWh), wind and solar generation, and total generation;
+  \item the fossil share of generation and the coal share of fossil generation; and
+  \item net electricity imports.
+\end{itemize}
+The additional outcomes show where in the generation mix an exposure gradient in carbon intensity appears; they are not tests of separate hypotheses. The set of outcomes is fixed in advance and reported in full, and I report adjusted $p$-values for the mechanism outcomes.
+
+The outcomes are chosen so that the pattern of results distinguishes between explanations. A switch from gas to coal predicts lower gas and higher coal generation at unchanged total generation and a stronger effect where coal capacity is larger. Demand reduction predicts lower gas and lower total generation without a rise in coal, and hydro or nuclear shortfalls predict that gas and coal generation rise together. Because carbon intensity is computed from generation by source, the outcomes in TWh show which components drive it rather than providing independent evidence. These results show where an effect appears; they do not establish a causal mediation.
+
+\subsection*{Expected results}
+
+I expect that, in the short run, countries with higher pre-war dependence on Russian gas show a stronger increase (or a weaker decline) in the carbon intensity of electricity generation, relative to less exposed countries. The reasoning follows the merit order: renewables have near-zero marginal cost and cannot be expanded quickly, so a shortfall in gas-fired generation is covered by the remaining dispatchable capacity, in particular coal. Beyond the common price effect, physical constraints on gas supply (pipeline dependence, rationing, storage obligations) should raise the pressure to substitute in more dependent countries. I therefore expect lower gas generation and higher coal generation with exposure, no differential response of wind and solar, and an effect that fades as alternative supply and capacity are built up. Alternative explanations are demand reduction and a faster renewables expansion; both would predict a flat or negative gradient in carbon intensity.
+
+\subsection*{Limitations}
+
+The estimates are relative and do not capture the aggregate effect of the crisis. With about 30 countries, precision is limited. Exposure is not random and correlates with energy policy and geography, and electricity trade can spill over between countries; Ember's emissions are modelled, not measured.
+\newpage
+
+\section*{Data} 
+
+
+\begin{table}[htbp]
+    \centering
+    \label{tab:data}
+    \begin{tabularx}{\textwidth}{
+        >{\hsize=0.8\hsize}X 
+        >{\hsize=1.4\hsize}X 
+        >{\hsize=0.8\hsize}X
+    }
+        \toprule
+        Dataset & What's in it & Role in the design \\
+        \midrule
+        Ember electricity (monthly, 2015–2026)  & 38 entities: 37 European countries plus the EU aggregate. 19 source categories, individual and aggregated. Also total generation, demand and net imports. Per source: generation, emissions (MtCO2e), intensity (gCO2e/kWh) & Outcomes (intensity, fossil share, coal share of fossil), pre-war generation shares as controls × time, net imports as a mechanism or outcome  \\
+        Russian share of gas imports (Eurostat indicator, annual, 41 entities, 2015–2020) & Percentage of a country's gas supply that originates in a given country (Russia), corrected for transit  & Russian share of gas supply; first factor of the exposure \\
+        Gas balance (annual 2015–2025, Eurostat)   & Supply, losses, transformation input, energy-sector use, final consumption; unit TJ; EU, euro area and individual countries  & Gas supply or inland consumption, for the exposure and the robustness variant  \\
+        Oil and petroleum imports from Russia (annual, 2015–2024, Eurostat) & Import volumes (in thousand tonnes) of oil and petroleum products where the partner country is explicitly identified as Russia, covering the EU aggregate, the Euro area, and individual European nations.  & Exposure, capturing pre-shock reliance on Russian oil. \\
+        Solid fossil fuels imports from Russia (annual, 2015–2024, Eurostat) & Import shares and volumes (in thousand tonnes) of solid fossil fuels where the partner country is explicitly identified as Russia, covering the EU aggregate, the Euro area, and individual European nations. & Exposure alongside gas and oil dependencies, quantifying pre-shock reliance on Russian coal. \\
+        Electricity production capacities (annual, 2015-2023, Eurostat) & Net maximum electrical generation capacity by fuel group and operator & Coal capacity share, pre-war control $\times$ time \\
+        Weather (ERA5, Copernicus) & Monthly degree days (HDD, CDD, EDD in °C), onshore wind (WON), solar PV (SPV), and capacity-weighted precipitation (IWP). & Exogenous controls for temperature-driven demand and renewable generation potential. \\ 
+        \bottomrule
+    \end{tabularx}
+\end{table}
+\newpage
+
+\printbibliography
+\end{document}

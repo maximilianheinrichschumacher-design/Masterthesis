@@ -1,3 +1,8 @@
+# EXPLORATION (old): yearly pre-trend plots and a first event study.
+# Written for the earlier data object emission_intensity_panel, which no longer
+# exists. To reuse, load data/processed/final_panel.rds and rename variables
+# (ci_gen, exposure, year, geo). Not part of the pipeline.
+
 library(dplyr)
 library(ggplot2)
 library(tidyr)
