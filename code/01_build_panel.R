@@ -122,7 +122,13 @@ gas_import_dependency <- get_eurostat(
   clean_names()
 
 # ---- 1.5 Net maximum electrical capacity (MW) --------------------------------
-# Used for the pre-war coal capacity share (control).
+# Used for the pre-war solid-fuel capacity share (control).
+# C0000 counts only plants that burn coal and nothing else. Countries report
+# coal plants differently: Italy, Czechia, Hungary and Ireland put (most of)
+# theirs in the multi-fuel categories SF_LF, SF_G3000 and SF_LF_G3000, so
+# C0000 alone is near zero there. The solid-fuel capacity share therefore
+# adds the three multi-fuel categories that can burn solid fuels (section 5).
+# Note: "solid fuels" also include oil shale (Estonia) and peat (Finland).
 capacity <- get_eurostat(
   id = "nrg_inf_epc",
   filters = list(
@@ -132,7 +138,10 @@ capacity <- get_eurostat(
     siec = c(
       "TOTAL",        # total
       "G3000",        # natural gas
-      "C0000",        # coal and manufactured gases
+      "C0000",        # coal and manufactured gases (single-fuel plants)
+      "SF_LF",        # multi-fuel: solid + liquid fuels
+      "SF_G3000",     # multi-fuel: solid fuels + natural gas
+      "SF_LF_G3000",  # multi-fuel: solid + liquid fuels + natural gas
       "O4000",        # oil and petroleum products
       "N9000",        # nuclear fuels
       "RA100",        # hydro
@@ -182,11 +191,14 @@ eurostat_panel <- eurostat_panel |>
 # 2. Ember electricity data (monthly)
 ################################################################################
 # Ember monthly generation data, downloaded as CSV (semicolon-separated,
-# comma as decimal mark for most numeric columns).
+# comma as decimal mark).
+# The locale is essential: without it, readr treats the comma as a
+# thousands separator and reads e.g. an intensity of "453,329" as 453329.
 
 electricity_data <- read_delim(
   path_ember,
-  delim = ";"
+  delim  = ";",
+  locale = locale(decimal_mark = ",", grouping_mark = ".")
 ) |>
   clean_names() |>
   rename(geo = area) |>
@@ -243,7 +255,7 @@ electricity_wide <- country_rows |>
 # Taken from the "Total generation" row: intensity of the whole power mix.
 # The intensity on individual source rows is Ember's lifecycle emission
 # factor per technology and is not used.
-# ci_gen is already numeric; emissions are stored as text with comma decimals.
+# Comma decimals are handled by the locale in read_delim (section 2).
 intensity <- country_rows |>
   filter(electricity_source == "Total generation") |>
   transmute(geo, date,
@@ -333,7 +345,11 @@ eurostat_annual <- eurostat_panel |>
     iso_3_code     = iso3,
     year           = time,
     ru_share_gas   = gas_dep_ru / 100,        # Russian share of gas supply
-    coal_cap_share = cap_c0000 / cap_total,   # coal share of capacity
+    # Solid-fuel capacity share (MAIN control): single-fuel coal plus the
+    # multi-fuel categories that can burn solid fuels (see section 1.5)
+    solid_cap_share = (cap_c0000 + cap_sf_lf + cap_sf_g3000 + cap_sf_lf_g3000) /
+                      cap_total,
+    coal_cap_share = cap_c0000 / cap_total,   # coal-only plants (robustness)
     oil_share_ru   = oil_share_ru_pct  / 100, # Russian share of oil imports
     coal_share_ru  = coal_share_ru_pct / 100  # Russian share of coal imports
   )
@@ -365,7 +381,8 @@ build_country_vars <- function(base_years, suffix = "") {
   eurostat_part <- eurostat_annual |>
     filter(year %in% base_years) |>
     group_by(iso_3_code) |>
-    summarise(across(c(ru_share_gas, coal_cap_share, oil_share_ru, coal_share_ru),
+    summarise(across(c(ru_share_gas, solid_cap_share, coal_cap_share,
+                       oil_share_ru, coal_share_ru),
                      ~ mean(.x, na.rm = TRUE),
                      .names = "{.col}_pre"),
               .groups = "drop") |>
@@ -470,6 +487,27 @@ country_rows |>
             .groups = "drop") |>
   mutate(diff = sum_individual - total) |>
   summary()
+
+# 8.12 Solid-fuel vs coal-only capacity share, against the pre-war coal
+#      share of generation. Large solid_cap with ~0 coal generation points
+#      to oil shale or peat (expected: EST, FIN).
+country_vars |>
+  select(iso_3_code, solid_cap_share_pre, coal_cap_share_pre, coal_share_gen_pre) |>
+  arrange(desc(solid_cap_share_pre)) |>
+  print(n = Inf)
+cor(country_vars$solid_cap_share_pre, country_vars$coal_share_gen_pre,
+    use = "complete.obs")
+
+# 8.11 Carbon intensity recompute: emissions / generation x 1000 must
+#      reproduce ci_gen (MtCO2e per TWh = kg per kWh). Ember rounds to
+#      3 decimals, so allow a small tolerance (mostly from tiny systems).
+ci_check <- final_panel |>
+  filter(main_period, generation_t_wh_total_generation > 0) |>
+  mutate(ci_recomputed = emissions_mt / generation_t_wh_total_generation * 1000,
+         rel_diff      = abs(ci_recomputed - ci_gen) / ci_gen)
+summary(ci_check$rel_diff)
+stopifnot(median(ci_check$rel_diff, na.rm = TRUE) < 0.001,
+          max(final_panel$ci_gen, na.rm = TRUE) < 2000)   # gCO2e/kWh; coal ~ 1000
 
 
 ################################################################################

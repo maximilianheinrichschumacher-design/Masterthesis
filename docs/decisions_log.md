@@ -29,3 +29,16 @@
 
 # naechste schritte sind die paneldaten zusammen 
 zufuehren und die jeweiligen indexe zu bilden
+
+## Panel-Bereinigung (Nov 2026)
+Full log with reasons and checks: Claude Doc "Data Cleaning Log"
+(https://claude.ai/artifact/XqW4j6QwAWmbFQVrggaKpv).
+- 11.11.2026 ci_gen: Ember-CSV mit Dezimalkomma einlesen (locale); vorher
+  bis Faktor 1000 falsch. Check 8.11 ergänzt.
+- 11.11.2026 Kapazität: Hauptkontrolle solid_cap_share_pre =
+  (C0000 + SF_LF + SF_G3000 + SF_LF_G3000) / TOTAL; C0000 allein erfasst
+  Kohlekraftwerke nicht, die als Mehrstoff-Anlagen gemeldet sind (IT, CZ,
+  HU, IE). coal_cap_share_pre bleibt als Robustheit. Torf-only (P1000)
+  nicht gezählt. Ölschiefer (EE) und Torf (FI) in SF-Kategorien enthalten.
+- 11.11.2026 Österreich: Russischer Gasanteil in nrg_ind_idogas = 0, weil
+  AT keine Herkunftsländer meldet -> fehlender Wert, Behandlung offen.
