@@ -7,7 +7,8 @@
 ################################################################################
 
 scripts <- c(
-  "code/01_build_panel.R"
+  "code/01_gas_origin_flows.R",   # Russian share of gas supply (Eurostat, flows)
+  "code/02_build_panel.R"         # country x month panel
 )
 
 for (s in scripts) {

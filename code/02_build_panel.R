@@ -1,7 +1,15 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 01_build_panel.R
+# Script: 02_build_panel.R
 # Purpose: Build the country x month estimation panel
+#
+# Input from 01_gas_origin_flows.R (run first, see run_all.R):
+#   gas_origin_eurostat.rds, gas_origin_flows.rds  Russian share of gas supply
+#
+# Column order of final_panel: identifiers and sample flags, main outcome
+# (ci_gen), exposure from both data sources (Eurostat, flows), exposure
+# ingredients, pre-war controls, weather, mechanism outcomes, robustness
+# variables, then the other base periods.
 #
 # Output:
 #   final_panel      one row per country x month, all available months, with
@@ -340,11 +348,35 @@ ember_annual <- monthly |>
 ################################################################################
 # Shares converted to 0-1. Kept for all available years.
 
+# ---- 5.1 Russian share of gas SUPPLY from two data sources --------------------
+# Both built in 01_gas_origin_flows.R as share of supply (imports - exports
+# + production; net exporters = 0), see Data Cleaning Log Step 6:
+#   ru_sup_eurostat  Eurostat's formula on declared origins (nrg_ti_gas etc.)
+#   ru_sup_flow      physical cross-border flows (IEA Gas Trade Flows)
+# The flow data miss the flows from Russia into Latvia and record Estonian
+# exports above its imports. For these two, and for countries without flow
+# data, ru_sup_flow takes the Eurostat value and is flagged ru_flow_filled.
+flow_unreliable <- c("LVA", "EST")
+
+gas_origin <- readRDS(file.path(dir_processed, "gas_origin_eurostat.rds")) |>
+  select(iso_3_code = iso3, year, ru_sup_eurostat = es_share_supply) |>
+  full_join(readRDS(file.path(dir_processed, "gas_origin_flows.rds")) |>
+              select(iso_3_code = iso3, year,
+                     ru_sup_flow = ru_share_supply_flow),
+            by = c("iso_3_code", "year")) |>
+  mutate(ru_flow_filled = (is.na(ru_sup_flow) |
+                             iso_3_code %in% flow_unreliable) &
+                          !is.na(ru_sup_eurostat),
+         ru_sup_flow = ifelse(ru_flow_filled, ru_sup_eurostat, ru_sup_flow))
+
+# ---- 5.2 Annual Eurostat ingredients -----------------------------------------
 eurostat_annual <- eurostat_panel |>
   transmute(
     iso_3_code     = iso3,
     year           = time,
-    ru_share_gas   = gas_dep_ru / 100,        # Russian share of gas supply
+    # Published nrg_ind_idogas: Russian share of declared IMPORTS (not of
+    # supply; Step 6). Kept as a robustness variant only.
+    ru_imp_eurostat = gas_dep_ru / 100,
     # Solid-fuel capacity share (MAIN control): single-fuel coal plus the
     # multi-fuel categories that can burn solid fuels (see section 1.5)
     solid_cap_share = (cap_c0000 + cap_sf_lf + cap_sf_g3000 + cap_sf_lf_g3000) /
@@ -352,7 +384,9 @@ eurostat_annual <- eurostat_panel |>
     coal_cap_share = cap_c0000 / cap_total,   # coal-only plants (robustness)
     oil_share_ru   = oil_share_ru_pct  / 100, # Russian share of oil imports
     coal_share_ru  = coal_share_ru_pct / 100  # Russian share of coal imports
-  )
+  ) |>
+  # full_join: Switzerland has flow data but no Eurostat rows
+  full_join(gas_origin, by = c("iso_3_code", "year"))
 
 
 ################################################################################
@@ -377,29 +411,41 @@ build_country_vars <- function(base_years, suffix = "") {
       .groups = "drop"
     )
   
-  # Eurostat part: mean of annual values over the base years
+  # Eurostat and flow part: mean of annual values over the base years
   eurostat_part <- eurostat_annual |>
     filter(year %in% base_years) |>
     group_by(iso_3_code) |>
-    summarise(across(c(ru_share_gas, solid_cap_share, coal_cap_share,
+    summarise(across(c(ru_sup_eurostat, ru_sup_flow, ru_imp_eurostat,
+                       solid_cap_share, coal_cap_share,
                        oil_share_ru, coal_share_ru),
                      ~ mean(.x, na.rm = TRUE),
                      .names = "{.col}_pre"),
+              ru_flow_filled = any(ru_flow_filled, na.rm = TRUE),
               .groups = "drop") |>
     # mean() of only NAs returns NaN; convert to NA
     mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA, .x)))
-  
+
+  # Standardise on the countries that have both main exposures, so that
+  # both indices are measured in SD of the same sample
+  std_on <- function(x, keep) (x - mean(x[keep])) / sd(x[keep])
+
   ember_part |>
     inner_join(eurostat_part, by = "iso_3_code") |>
     mutate(
-      exp_zero_flag    = iso_3_code %in% structural_zero,
-      ru_share_gas_pre = ifelse(exp_zero_flag, 0, ru_share_gas_pre),
-      exposure         = ru_share_gas_pre * gas_share_gen_pre
+      exp_zero_flag = iso_3_code %in% structural_zero,
+      across(c(ru_sup_eurostat_pre, ru_sup_flow_pre, ru_imp_eurostat_pre),
+             ~ ifelse(exp_zero_flag, 0, .x)),
+      # Exposure index E_i = RU_i x G_i from both data sources
+      exposure_eurostat     = ru_sup_eurostat_pre * gas_share_gen_pre,
+      exposure_flow         = ru_sup_flow_pre     * gas_share_gen_pre,
+      exposure_eurostat_imp = ru_imp_eurostat_pre * gas_share_gen_pre,
+      both_exposures = !is.na(exposure_eurostat) & !is.na(exposure_flow)
     ) |>
-    # Countries with non-missing exposure for this base period
-    filter(!is.na(exposure)) |>
-    # Standardised on the countries available for this base period
-    mutate(exposure_std = as.numeric(scale(exposure))) |>
+    # Countries with at least one main exposure for this base period
+    filter(!is.na(exposure_eurostat) | !is.na(exposure_flow)) |>
+    mutate(across(c(exposure_eurostat, exposure_flow, exposure_eurostat_imp),
+                  ~ std_on(.x, both_exposures & !is.na(.x)),
+                  .names = "{.col}_std")) |>
     rename_with(~ paste0(.x, suffix), -iso_3_code)
 }
 
@@ -414,9 +460,10 @@ country_vars <- country_vars_list$main
 ################################################################################
 # 7. Final panel
 ################################################################################
-# inner_join with the main base period defines the main sample (countries
-# with both Ember and Eurostat data). Robustness base periods are added with
-# left_join, so they can be NA for countries missing in that period.
+# inner_join with the main base period keeps countries with Ember data and
+# at least one exposure. main_sample = both exposures available, so tests
+# with the Eurostat and the flow exposure use the same countries.
+# Robustness base periods are added with left_join.
 
 final_panel <- monthly |>
   inner_join(country_vars, by = "iso_3_code")
@@ -433,6 +480,31 @@ final_panel <- final_panel |>
     # Flag for the main estimation period (data outside it are kept)
     main_period = year %in% main_period_years
   ) |>
+  rename(main_sample = both_exposures) |>
+  relocate(
+    # identifiers and sample flags
+    geo, iso_3_code, date, year, month, main_period, main_sample,
+    # main dependent variable
+    ci_gen,
+    # treatment: exposure index from both data sources (main base period)
+    exposure_eurostat_std, exposure_flow_std,
+    exposure_eurostat, exposure_flow,
+    # exposure ingredients and flags
+    ru_sup_eurostat_pre, ru_sup_flow_pre, gas_share_gen_pre,
+    ru_flow_filled, exp_zero_flag,
+    # pre-war controls (interacted with time in the regressions)
+    coal_share_gen_pre, ren_share_gen_pre, solid_cap_share_pre,
+    # weather controls
+    hdd, cdd, wind_pot, solar_pot, precip,
+    # mechanism outcomes
+    starts_with("generation_t_wh_"), coal_share_fossil,
+    starts_with("share_of_generation_percent_"), emissions_mt,
+    # robustness variables
+    exposure_eurostat_imp_std, exposure_eurostat_imp, ru_imp_eurostat_pre,
+    coal_cap_share_pre, oil_share_ru_pre, coal_share_ru_pre, edd,
+    n_months_pre
+    # then: the same pre-war variables for the other base periods
+  ) |>
   arrange(geo, date)
 
 
@@ -446,7 +518,7 @@ final_panel |> count(iso_3_code, date) |> filter(n > 1)
 # 8.2 Months per country in the main period: should be 120
 final_panel |> filter(main_period) |> count(geo) |> print(n = Inf)
 
-# 8.3 Countries dropped when joining Ember and Eurostat (main base period)
+# 8.3 Countries dropped (no exposure from either source, main base period)
 setdiff(unique(monthly$iso_3_code), country_vars$iso_3_code)
 
 # 8.4 Countries without a Russian gas share in the main base period:
@@ -454,7 +526,8 @@ setdiff(unique(monthly$iso_3_code), country_vars$iso_3_code)
 eurostat_annual |>
   filter(year %in% base_periods$main$years) |>
   group_by(iso_3_code) |>
-  summarise(all_missing = all(is.na(ru_share_gas)), .groups = "drop") |>
+  summarise(all_missing = all(is.na(ru_sup_eurostat) & is.na(ru_sup_flow)),
+            .groups = "drop") |>
   filter(all_missing) |>
   pull(iso_3_code)
 
@@ -466,17 +539,30 @@ final_panel |> summarise(across(everything(), ~ sum(is.na(.)))) |> t()
 
 # 8.7 Plausibility of the main variables
 summary(final_panel$ci_gen)
-summary(country_vars$exposure)
+summary(country_vars[, c("exposure_eurostat", "exposure_flow")])
 
 # 8.8 Countries without weather data (should be none)
 final_panel |> filter(is.na(hdd)) |> distinct(geo)
 summary(final_panel[, c("hdd", "cdd", "edd", "wind_pot", "solar_pot", "precip")])
 
-# 8.9 How similar are the exposure measures across base periods?
+# 8.9 How similar are the exposure measures across sources and base periods?
 final_panel |>
-  distinct(iso_3_code, exposure, exposure_1519, exposure_19) |>
+  filter(main_sample) |>
+  distinct(iso_3_code, exposure_eurostat, exposure_flow, exposure_eurostat_imp,
+           exposure_eurostat_1519, exposure_flow_1519,
+           exposure_eurostat_19, exposure_flow_19) |>
   select(-iso_3_code) |>
-  cor(use = "pairwise.complete.obs")
+  cor(use = "pairwise.complete.obs") |>
+  round(2)
+
+# 8.13 Sample: countries in the panel, in the main sample (both exposures),
+#      with a filled flow value, and the two exposures side by side
+country_vars |>
+  select(iso_3_code, both_exposures, ru_flow_filled, exp_zero_flag,
+         ru_sup_eurostat_pre, ru_sup_flow_pre, gas_share_gen_pre,
+         exposure_eurostat, exposure_flow) |>
+  arrange(desc(exposure_flow)) |>
+  print(n = Inf)
 
 # 8.10 Individual sources add up to total generation (diff close to 0)
 country_rows |>

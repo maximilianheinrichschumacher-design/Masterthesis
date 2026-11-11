@@ -14,7 +14,8 @@ Masterthesis/
 │
 ├── code/
 │   ├── 00_setup.R           packages, paths, periods, country lists (edit settings HERE)
-│   ├── 01_build_panel.R     Eurostat + Ember + ERA5 → country × month panel
+│   ├── 01_gas_origin_flows.R  Russian share of gas supply: Eurostat formula + IEA physical flows
+│   ├── 02_build_panel.R     Eurostat + Ember + ERA5 + gas shares → country × month panel
 │   ├── exploration/         quick tests and plots, not part of the pipeline
 │   └── archive/             superseded scripts, kept for reference
 │
@@ -30,6 +31,7 @@ Masterthesis/
 │   ├── codebook.csv         every panel variable: definition, source, role, to-dos
 │   ├── decisions_log.md     data decisions with date and reason
 │   ├── sources.md           dataset, code, download date, filters (data appendix)
+│   ├── references/          source documentation (Eurostat idogas methodology, ENTSOG API manual)
 │   ├── planning/
 │   │   ├── work_plan.md         phases, weekly rhythm, milestones, risks
 │   │   └── data_build_guide.md  target panel, source-by-source steps, checks

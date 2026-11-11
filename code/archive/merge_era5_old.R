@@ -1,4 +1,4 @@
-# ARCHIVED (Nov 2026): superseded by code/01_build_panel.R section 3.3,
+# ARCHIVED (Nov 2026): superseded by code/02_build_panel.R section 3.3,
 # which reads the ERA5 files and merges them into the panel directly.
 # Kept for reference only; not part of the pipeline.
 

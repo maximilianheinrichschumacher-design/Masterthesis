@@ -42,3 +42,11 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   nicht gezählt. Ölschiefer (EE) und Torf (FI) in SF-Kategorien enthalten.
 - 11.11.2026 Österreich: Russischer Gasanteil in nrg_ind_idogas = 0, weil
   AT keine Herkunftsländer meldet -> fehlender Wert, Behandlung offen.
+- 11.11.2026 Russischer Gasanteil: Konzept = Anteil am Gasaufkommen (supply:
+  Importe - Exporte + Produktion), nicht Anteil an Importen. Eurostat
+  veröffentlicht faktisch den Importanteil (Replikation: 0,7 pp Abstand),
+  obwohl die Methodik einen Aufkommensanteil beschreibt.
+- 11.11.2026 Flussbasierte Variante (code/02_gas_origin_flows.R, IEA Gas
+  Trade Flows): Ukraine als normaler Knoten modelliert (Exporte 99,6 %
+  russisch, 2017-2019), Belarus als russische Quelle. Haupt- vs.
+  Robustheitsmaß noch offen.

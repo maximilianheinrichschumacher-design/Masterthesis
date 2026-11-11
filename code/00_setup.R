@@ -46,7 +46,7 @@ for (d in c(dir_processed, dir_figures, dir_tables)) {
 # the data, so extended periods remain available for robustness.
 main_period_years <- 2015:2024
 
-# Base periods for the pre-war variables (see 01_build_panel.R section 6).
+# Base periods for the pre-war variables (see 02_build_panel.R section 6).
 # Main specification first; the others are robustness variants.
 base_periods <- list(
   main  = list(years = 2017:2019, suffix = ""),
@@ -58,5 +58,5 @@ base_periods <- list(
 excluded_countries <- c("RUS", "UKR", "BLR")
 
 # Countries with no Russian gas dependence for structural reasons
-# (e.g. net exporters). Fill in after inspecting check 8.4 in 01_build_panel.R.
+# (e.g. net exporters). Fill in after inspecting check 8.4 in 02_build_panel.R.
 structural_zero <- c()   # e.g. c("NOR")
