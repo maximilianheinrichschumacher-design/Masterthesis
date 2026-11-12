@@ -57,6 +57,13 @@ base_periods <- list(
 # Countries excluded as directly affected by the war (ISO-3)
 excluded_countries <- c("RUS", "UKR", "BLR")
 
-# Countries with no Russian gas dependence for structural reasons
-# (e.g. net exporters). Fill in after inspecting check 8.4 in 02_build_panel.R.
-structural_zero <- c()   # e.g. c("NOR")
+# Countries with no Russian gas dependence for structural reasons: no gas
+# network and no gas use before 2022 (Eurostat nrg_cb_gas: imports,
+# production and gross inland consumption = 0 in 2015-2021; Ember: 0 TWh
+# gas generation). Their exposure is set to 0 (Data Cleaning Log, Step 9).
+structural_zero <- c("CYP", "MNE", "XKX")
+
+# Countries whose ERA5 capacity-weighted precipitation (IWP) is empty in the
+# raw files (no hydro capacity to weight by). precip is set to 0 for them
+# and flagged precip_zero_fill (Data Cleaning Log, Step 9).
+precip_zero_countries <- c("DNK", "EST", "HUN", "NLD", "MLT", "CYP", "XKX")

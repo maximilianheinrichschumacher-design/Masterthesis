@@ -50,3 +50,15 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   Trade Flows): Ukraine als normaler Knoten modelliert (Exporte 99,6 %
   russisch, 2017-2019), Belarus als russische Quelle. Haupt- vs.
   Robustheitsmaß noch offen.
+- 12.11.2026 Stichprobe: CHE nur in Regressionen mit exposure_flow
+  (flow_sample). Länder mit weniger als 36 Vorkriegsmonaten (BIH, HRV, LUX,
+  TUR, XKX) bleiben im Panel, Flag short_pre; Hauptregression mit und ohne.
+- 12.11.2026 Strukturelle Nullen: CYP, MNE, XKX bekommen Exposure 0
+  (kein Gasnetz; Eurostat nrg_cb_gas Importe, Produktion, IC_CAL = 0 in
+  2015-2021; Ember 0 TWh Gas). XKX hat Ember-Daten erst ab Jan 2022.
+- 12.11.2026 Niederschlag (ERA5 IWP) in den Rohdaten leer für DNK, EST,
+  HUN, NLD, MLT, CYP, XKX -> auf 0 gesetzt, Flag precip_zero_fill.
+- 12.11.2026 Dänemark: Nettoexporteur-Regel bleibt (Anteil 0 in
+  2017-2019); Nettoimporteur erst 2020 (außerhalb Basisperiode, Covid).
+- 12.11.2026 Transitpipelines (OPAL, Yamal, TAG): keine routenspezifische
+  Behandlung; Exposure misst den Gasmix des integrierten Marktes.

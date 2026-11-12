@@ -321,7 +321,11 @@ weather <- weather |>
   select(-iso2)
 
 monthly <- monthly |>
-  left_join(weather, by = c("iso_3_code", "year", "month"))
+  left_join(weather, by = c("iso_3_code", "year", "month")) |>
+  # Empty IWP in the raw files (precip_zero_countries, 00_setup.R): set to 0
+  # within the ERA5 coverage (where the other weather variables exist)
+  mutate(precip_zero_fill = iso_3_code %in% precip_zero_countries & !is.na(hdd),
+         precip = ifelse(precip_zero_fill, 0, precip))
 
 
 ################################################################################
@@ -429,17 +433,26 @@ build_country_vars <- function(base_years, suffix = "") {
   # both indices are measured in SD of the same sample
   std_on <- function(x, keep) (x - mean(x[keep])) / sd(x[keep])
 
+  # Structural-zero countries are kept even without Ember base-period data
+  # (Kosovo: Ember starts Jan 2022); they get n_months_pre = 0 -> short_pre
   ember_part |>
-    inner_join(eurostat_part, by = "iso_3_code") |>
+    full_join(eurostat_part, by = "iso_3_code") |>
+    filter(iso_3_code %in% ember_part$iso_3_code |
+             iso_3_code %in% structural_zero) |>
     mutate(
+      n_months_pre  = coalesce(n_months_pre, 0L),
       exp_zero_flag = iso_3_code %in% structural_zero,
       across(c(ru_sup_eurostat_pre, ru_sup_flow_pre, ru_imp_eurostat_pre),
              ~ ifelse(exp_zero_flag, 0, .x)),
       # Exposure index E_i = RU_i x G_i from both data sources
-      exposure_eurostat     = ru_sup_eurostat_pre * gas_share_gen_pre,
-      exposure_flow         = ru_sup_flow_pre     * gas_share_gen_pre,
-      exposure_eurostat_imp = ru_imp_eurostat_pre * gas_share_gen_pre,
-      both_exposures = !is.na(exposure_eurostat) & !is.na(exposure_flow)
+      # (structural zeros: 0 directly, also where G_i is missing)
+      exposure_eurostat     = ifelse(exp_zero_flag, 0, ru_sup_eurostat_pre * gas_share_gen_pre),
+      exposure_flow         = ifelse(exp_zero_flag, 0, ru_sup_flow_pre     * gas_share_gen_pre),
+      exposure_eurostat_imp = ifelse(exp_zero_flag, 0, ru_imp_eurostat_pre * gas_share_gen_pre),
+      both_exposures = !is.na(exposure_eurostat) & !is.na(exposure_flow),
+      # Fewer pre-war months than the base period has (e.g. BIH, HRV, LUX,
+      # TUR): kept, but flagged so the main regression can be run without them
+      short_pre = n_months_pre < 12 * length(base_years)
     ) |>
     # Countries with at least one main exposure for this base period
     filter(!is.na(exposure_eurostat) | !is.na(exposure_flow)) |>
@@ -478,12 +491,16 @@ final_panel <- final_panel |>
     # Outcome: coal share of fossil generation
     coal_share_fossil = generation_t_wh_coal / generation_t_wh_fossil,
     # Flag for the main estimation period (data outside it are kept)
-    main_period = year %in% main_period_years
+    main_period = year %in% main_period_years,
+    # Sample for regressions on the flow exposure: all countries with a flow
+    # value, i.e. main_sample plus Switzerland (no Eurostat data)
+    flow_sample = !is.na(exposure_flow)
   ) |>
   rename(main_sample = both_exposures) |>
   relocate(
     # identifiers and sample flags
     geo, iso_3_code, date, year, month, main_period, main_sample,
+    flow_sample, short_pre,
     # main dependent variable
     ci_gen,
     # treatment: exposure index from both data sources (main base period)
@@ -495,7 +512,7 @@ final_panel <- final_panel |>
     # pre-war controls (interacted with time in the regressions)
     coal_share_gen_pre, ren_share_gen_pre, solid_cap_share_pre,
     # weather controls
-    hdd, cdd, wind_pot, solar_pot, precip,
+    hdd, cdd, wind_pot, solar_pot, precip, precip_zero_fill,
     # mechanism outcomes
     starts_with("generation_t_wh_"), coal_share_fossil,
     starts_with("share_of_generation_percent_"), emissions_mt,
@@ -558,7 +575,7 @@ final_panel |>
 # 8.13 Sample: countries in the panel, in the main sample (both exposures),
 #      with a filled flow value, and the two exposures side by side
 country_vars |>
-  select(iso_3_code, both_exposures, ru_flow_filled, exp_zero_flag,
+  select(iso_3_code, both_exposures, short_pre, ru_flow_filled, exp_zero_flag,
          ru_sup_eurostat_pre, ru_sup_flow_pre, gas_share_gen_pre,
          exposure_eurostat, exposure_flow) |>
   arrange(desc(exposure_flow)) |>
