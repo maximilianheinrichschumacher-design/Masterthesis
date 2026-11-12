@@ -3,6 +3,9 @@
 # Script: 01_gas_origin_flows.R
 # Purpose: Russian share of gas supply from PHYSICAL cross-border flows
 #          (IEA Gas Trade Flows), as an alternative to Eurostat nrg_ind_idogas.
+#          Computed per year (exposure), per month (descriptive series over
+#          the whole panel) and per window of months (alternative exposure
+#          horizons, robustness).
 #
 # Why: Eurostat's indicator uses declared import origins and looks through
 #   only one transit country. Imports declared "not specified" count as
@@ -26,6 +29,8 @@
 #   Gas entering from Russia or Belarus counts as Russian; Ukraine is a node
 #   (see russian_sources below). LNG, Norway, North Africa, Iran, Azerbaijan
 #   count as non-Russian (LNG origin is not in the data, see caveats).
+#   The same solver is used for any period: flows and production are summed
+#   over the period's months first, then the network is solved once.
 #
 # Main measure: the SUPPLY share sigma_c. Gas that is only re-exported
 #   (transit) and the country's own production are both accounted for.
@@ -37,28 +42,40 @@
 #   for the import version, 7.7 pp for the supply formula. Section 5
 #   therefore recomputes Eurostat's supply formula from Eurostat data, so
 #   that flows and declared origins are compared on the same concept.
+#   No monthly Eurostat version: the monthly partner data are incomplete.
 #
 # Caveats:
 #   - Russian LNG (Yamal, from 2018) is counted as non-Russian.
 #   - Storage is ignored: withdrawals are assumed to carry the import mix.
-#   - Imports mix completely within a country. Dedicated transit corridors
-#     (e.g. Nord Stream gas through Czechia via OPAL/Gazela) are diluted.
-#   - Missing months are imputed (section 2), mainly the Netherlands from
-#     2019 and some UK months. The imputed share is reported per country.
+#     In MONTHLY values this matters more: summer imports partly go into
+#     storage, and a country can be a net exporter in single months (share
+#     = 0 that month). Monthly values are descriptive; exposures use years
+#     or multi-month windows.
+#   - Imports mix completely within a country (no route-specific treatment
+#     of transit pipelines; decision 12 Nov 2026, Data Cleaning Log Step 9).
+#   - Missing IEA months (mainly from 2019: Russia -> Ukraine, Norway /
+#     Belgium / Germany -> Netherlands, Ukraine / Serbia -> Hungary) are
+#     filled with ENTSOG physical flows (01a_entsog_flows.R), otherwise
+#     imputed (section 2). entsog_share, imputed_share and n_gaps (point-
+#     months still set to 0) are reported per country and period.
 #
 # Input:  IEA Gas Trade Flows, Export_GTF_IEA_202608.xlsx (raw_dir)
-#         Eurostat nrg_cb_gas, indigenous production (IPRD, MIO_M3)
-# Output: data/processed/gas_origin_flows.rds       (country x year, 2015-2020)
-#         data/processed/gas_origin_comparison.rds  (flows vs Eurostat)
-#         data/processed/gas_origin_eurostat.rds    (Eurostat formula, all
-#                                                    reporting countries)
+#         Eurostat nrg_cb_gas / nrg_cb_gasm, indigenous production (IPRD)
+#         Eurostat nrg_ti_gas, nrg_te_gas for the Eurostat formula
+#         ENTSOG physical flows for IEA gaps (entsog_monthly.rds, 01a)
+# Output: data/processed/gas_origin_flows.rds          (country x year, 2015-2021)
+#         data/processed/gas_origin_flows_monthly.rds  (country x month, 2010-)
+#         data/processed/gas_origin_eurostat.rds       (Eurostat formula, annual)
+#         data/processed/gas_origin_windows.rds        (flows, per exposure window)
+#         data/processed/gas_origin_comparison.rds     (flows vs Eurostat)
 ################################################################################
 
 source("code/00_setup.R")
 library(readxl)
 
-path_gtf   <- file.path(raw_dir, "02. Gas Imports", "Export_GTF_IEA_202608.xlsx")
-flow_years <- 2015:2020             # years for which shares are computed
+path_gtf    <- file.path(raw_dir, "02. Gas Imports", "Export_GTF_IEA_202608.xlsx")
+flow_years  <- 2015:2021            # years for which annual shares are computed (2021: windows)
+month_start <- as.Date("2010-01-01")  # first month of the monthly series (panel start)
 
 # Origins counted as Russian gas:
 #   Russia.
@@ -84,6 +101,7 @@ gtf_names <- c("Republic of Türkiye" = "TUR", "Slovak Republic" = "SVK",
 gtf <- read_excel(path_gtf, sheet = "GTF_data", col_types = "text")
 names(gtf)[1:4] <- c("point", "exit", "entry", "maxflow")
 
+# All months are kept: the imputation (section 2) looks two years back
 gtf_long <- gtf |>
   select(-maxflow) |>
   pivot_longer(-c(point, exit, entry), names_to = "month_lbl",
@@ -91,45 +109,89 @@ gtf_long <- gtf |>
   mutate(date  = my(month_lbl),
          year  = year(date),
          month = month(date),
-         mcm   = suppressWarnings(as.numeric(raw))) |>   # "N/A" -> NA
-  filter(year %in% (min(flow_years) - 2):max(flow_years))
+         mcm   = suppressWarnings(as.numeric(raw)))   # "N/A" -> NA
+
+gtf_last_month <- max(gtf_long$date)
 
 
 ################################################################################
-# 2. Impute missing months
+# 2. Fill missing months: ENTSOG first, then imputation
 ################################################################################
-# A missing month takes the mean of the same calendar month in the two
-# previous years for that point (only years with data). Using earlier years
-# only avoids filling months before a point existed with later flows
-# (e.g. TurkStream from 2020). No earlier data -> 0.
+# Order of sources for a point x month:
+#   1. IEA value
+#   2. ENTSOG physical flow (01a_entsog_flows.R) for the mapped points.
+#      GWh are converted to mcm with a factor calibrated per series on the
+#      months where both sources have values (sum IEA / sum ENTSOG). Series
+#      with fewer than 6 overlapping months use the median factor of the
+#      calibrated series.
+#   3. Imputation: mean of the same calendar month in the two previous years
+#      for that point (only years with data). Using earlier years only avoids
+#      filling months before a point existed with later flows (e.g.
+#      TurkStream from 2020).
+#   4. 0. If the point carried gas before, the month is counted as an
+#      unfilled gap (gap_mcm_before, reported per country and month).
+
+entsog_monthly <- readRDS(file.path(dir_processed, "entsog_monthly.rds"))
 
 gtf_long <- gtf_long |>
+  left_join(entsog_monthly, by = c("point", "exit", "entry", "date"))
+
+entsog_factors <- gtf_long |>
+  filter(!is.na(entsog_gwh)) |>
+  group_by(point, exit, entry) |>
+  summarise(n_overlap = sum(!is.na(mcm) & mcm > 0 & entsog_gwh > 0),
+            factor    = sum(mcm[!is.na(mcm) & entsog_gwh > 0], na.rm = TRUE) /
+                        sum(entsog_gwh[!is.na(mcm) & entsog_gwh > 0]),
+            .groups = "drop") |>
+  mutate(calibrated = n_overlap >= 6)
+fallback_factor <- median(entsog_factors$factor[entsog_factors$calibrated])
+entsog_factors  <- entsog_factors |>
+  mutate(factor = ifelse(calibrated, factor, fallback_factor))
+
+gtf_long <- gtf_long |>
+  left_join(entsog_factors |> select(point, exit, entry, factor),
+            by = c("point", "exit", "entry")) |>
+  mutate(mcm_entsog = ifelse(is.na(mcm) & !is.na(entsog_gwh),
+                             entsog_gwh * factor, NA_real_)) |>
   group_by(point, exit, entry, month) |>
   arrange(year, .by_group = TRUE) |>
   mutate(prev_mean = map_dbl(year, \(y) {
-           v <- mcm[year %in% c(y - 1, y - 2)]
+           v <- coalesce(mcm, mcm_entsog)[year %in% c(y - 1, y - 2)]
            if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
-         }),
-         imputed = is.na(mcm) & !is.na(prev_mean) & prev_mean > 0,
-         mcm_filled = case_when(!is.na(mcm) ~ mcm,
-                                imputed     ~ prev_mean,
-                                TRUE        ~ 0)) |>
-  ungroup()
+         })) |>
+  group_by(point, exit, entry) |>
+  arrange(date, .by_group = TRUE) |>
+  mutate(had_flow_before = lag(cumsum(coalesce(mcm, mcm_entsog, 0) > 0) > 0,
+                               default = FALSE)) |>
+  ungroup() |>
+  mutate(source = case_when(!is.na(mcm)        ~ "iea",
+                            !is.na(mcm_entsog) ~ "entsog",
+                            !is.na(prev_mean) & prev_mean > 0 ~ "imputed",
+                            TRUE               ~ "zero"),
+         mcm_filled = case_when(source == "iea"     ~ mcm,
+                                source == "entsog"  ~ mcm_entsog,
+                                source == "imputed" ~ prev_mean,
+                                TRUE                ~ 0),
+         imputed = source == "imputed",
+         gap     = source == "zero" & had_flow_before)
 
-# Annual flows per country pair
-flows <- gtf_long |>
-  filter(year %in% flow_years) |>
-  group_by(year, exit, entry) |>
+# Monthly flows per country pair (basis for all periods)
+flows_m <- gtf_long |>
+  filter(date >= month_start) |>
+  group_by(date, year, exit, entry) |>
   summarise(mcm         = sum(mcm_filled),
             mcm_imputed = sum(mcm_filled[imputed]),
+            mcm_entsog  = sum(mcm_filled[source == "entsog"]),
+            n_gaps      = sum(gap),
             .groups = "drop") |>
-  filter(mcm > 0)
+  filter(mcm > 0 | n_gaps > 0)
 
 
 ################################################################################
 # 3. Domestic production (Eurostat, million m3)
 ################################################################################
 
+# Annual (nrg_cb_gas), used for the annual shares
 production <- get_eurostat("nrg_cb_gas",
                            filters = list(nrg_bal = "IPRD", siec = "G3000",
                                           unit = "MIO_M3", time = flow_years),
@@ -138,44 +200,63 @@ production <- get_eurostat("nrg_cb_gas",
             year = time, prod_mcm = values) |>
   filter(!is.na(iso3))
 
+# Monthly (nrg_cb_gasm), used for monthly values and windows
+production_m <- get_eurostat("nrg_cb_gasm",
+                             filters = list(nrg_bal = "IPRD", siec = "G3000",
+                                            unit = "MIO_M3"),
+                             type = "code", time_format = "date") |>
+  transmute(iso3 = countrycode(geo, "eurostat", "iso3c", warn = FALSE),
+            date = time, prod_mcm = values) |>
+  filter(!is.na(iso3), date >= month_start)
+
 
 ################################################################################
-# 4. Network: nodes and sources
+# 4. Network solver
 ################################################################################
 # Nodes = countries receiving gas in the data, except the Russian sources
 # and pure transit / producer origins outside Europe. Everything that is not
-# a node is a source: Russian (russian_sources) or non-Russian.
+# a node is a source: Russian (russian_sources) or non-Russian. A node
+# without flows in a period is inert, so one node set serves all periods.
 
 non_nodes <- c(russian_sources, "Liquefied Natural Gas", "Norway", "Algeria",
                "Isle Of Man", "Liechtenstein",                # tiny sinks
                "Libya", "Tunisia", "Morocco", "Iran, Islamic Republic",
                "Georgia", "Albania", "Not Elsewhere Specified",
                "Syrian Arab Republic")
-nodes <- sort(setdiff(unique(flows$entry), non_nodes))
+nodes <- sort(setdiff(unique(flows_m$entry), non_nodes))
 
 to_iso3 <- function(x) countrycode(x, "country.name", "iso3c",
                                    custom_match = gtf_names, warn = FALSE)
 
-solve_year <- function(y) {
-  f <- flows |> filter(year == y, entry %in% nodes)
-  prod <- tibble(entry = nodes, iso3 = to_iso3(nodes)) |>
-    left_join(production |> filter(year == y), by = "iso3") |>
-    mutate(prod_mcm = coalesce(prod_mcm, 0))
+# f:    flows summed over the period (exit, entry, mcm, mcm_imputed), all
+#       destinations (exports to non-nodes count as exports)
+# prod: production summed over the period (iso3, prod_mcm)
+# prod_reporters: countries that report production to Eurostat. A reporter
+#       with a missing value gets NA as supply share (not 0 production);
+#       non-reporters (CHE, BIH, SRB, ...) are treated as producing 0.
+solve_network <- function(f, prod, prod_reporters) {
+  tab <- tibble(entry = nodes, iso3 = to_iso3(nodes)) |>
+    left_join(prod, by = "iso3") |>
+    mutate(prod_missing = is.na(prod_mcm) & iso3 %in% prod_reporters,
+           prod_mcm = coalesce(prod_mcm, 0))
 
-  inflow <- f |> group_by(entry) |>
+  inflow <- f |> filter(entry %in% nodes) |> group_by(entry) |>
     summarise(import_mcm  = sum(mcm),
               ru_direct   = sum(mcm[exit %in% russian_sources]),
-              imputed_mcm = sum(mcm_imputed), .groups = "drop")
+              imputed_mcm = sum(mcm_imputed),
+              entsog_mcm  = sum(mcm_entsog),
+              n_gaps      = sum(n_gaps), .groups = "drop")
 
   # Gross exports to any destination (incl. Ukraine, LNG re-exports)
-  outflow <- flows |> filter(year == y, exit %in% nodes) |>
+  outflow <- f |> filter(exit %in% nodes) |>
     group_by(entry = exit) |>
     summarise(export_mcm = sum(mcm), .groups = "drop")
 
-  tab <- prod |>
+  tab <- tab |>
     left_join(inflow,  by = "entry") |>
     left_join(outflow, by = "entry") |>
-    mutate(across(c(import_mcm, ru_direct, imputed_mcm, export_mcm),
+    mutate(across(c(import_mcm, ru_direct, imputed_mcm, entsog_mcm, n_gaps,
+                    export_mcm),
                   ~ coalesce(.x, 0)),
            # part of exports that is re-exported import gas
            reexport_ratio = ifelse(export_mcm > 0,
@@ -187,7 +268,7 @@ solve_year <- function(y) {
   r_j <- tab$reexport_ratio[idx]
 
   A <- matrix(0, n, n, dimnames = list(nodes, nodes))
-  node_flows <- f |> filter(exit %in% nodes)
+  node_flows <- f |> filter(entry %in% nodes, exit %in% nodes)
   for (k in seq_len(nrow(node_flows))) {
     A[node_flows$entry[k], node_flows$exit[k]] <-
       A[node_flows$entry[k], node_flows$exit[k]] + node_flows$mcm[k]
@@ -199,49 +280,81 @@ solve_year <- function(y) {
   s <- solve(diag(n) - A, b)
 
   tab |>
-    mutate(year = y,
-           s_imp      = s[match(entry, nodes)],
+    mutate(s_imp      = s[match(entry, nodes)],
            net_import = import_mcm - export_mcm,
            ru_share_imports_flow = ifelse(import_mcm > 0, s_imp, NA),
            ru_share_supply_flow  = case_when(
              import_mcm == 0 ~ NA_real_,
              net_import <= 0 ~ 0,                       # net exporter
+             prod_missing    ~ NA_real_,                # production unknown
              TRUE ~ s_imp * net_import / (net_import + prod_mcm)),
-           imputed_share = ifelse(import_mcm > 0, imputed_mcm / import_mcm, NA))
+           imputed_share = ifelse(import_mcm > 0, imputed_mcm / import_mcm, NA),
+           entsog_share  = ifelse(import_mcm > 0, entsog_mcm / import_mcm, NA)) |>
+    transmute(country = entry, iso3,
+              ru_share_imports_flow, ru_share_supply_flow,
+              ru_direct_mcm = ru_direct, import_mcm, export_mcm, prod_mcm,
+              imputed_share, entsog_share,
+              n_gaps)   # incoming point-months without data set to 0
 }
 
-gas_origin_flows <- map_dfr(flow_years, solve_year) |>
-  transmute(country = entry, iso3, year,
-            ru_share_imports_flow, ru_share_supply_flow,
-            ru_direct_mcm = ru_direct, import_mcm, export_mcm, prod_mcm,
-            imputed_share) |>
-  arrange(country, year)
+# Sum monthly flows and production over a set of months, then solve
+solve_months <- function(dates) {
+  f <- flows_m |> filter(date %in% dates) |>
+    group_by(exit, entry) |>
+    summarise(mcm = sum(mcm), mcm_imputed = sum(mcm_imputed),
+              mcm_entsog = sum(mcm_entsog), n_gaps = sum(n_gaps), .groups = "drop")
+  # production must be reported for every month of the window
+  prod <- production_m |> filter(date %in% dates) |>
+    group_by(iso3) |>
+    summarise(prod_mcm = if (n() == length(dates)) sum(prod_mcm) else NA_real_,
+              .groups = "drop")
+  solve_network(f, prod, unique(production_m$iso3))
+}
 
 
 ################################################################################
-# 5. Comparison with Eurostat on the same concept
+# 5. Shares per year, per month and per exposure window
+################################################################################
+
+# ---- 5.1 Annual (exposure, main specification) --------------------------------
+gas_origin_flows <- map_dfr(flow_years, \(y) {
+  f <- flows_m |> filter(year == y) |>
+    group_by(exit, entry) |>
+    summarise(mcm = sum(mcm), mcm_imputed = sum(mcm_imputed),
+              mcm_entsog = sum(mcm_entsog), n_gaps = sum(n_gaps), .groups = "drop")
+  # no reporters: missing annual production counts as 0, as before 12 Nov 2026
+  solve_network(f, production |> filter(year == y) |> select(iso3, prod_mcm),
+                prod_reporters = character(0)) |>
+    mutate(year = y, .after = iso3)
+}) |>
+  arrange(country, year)
+
+# ---- 5.2 Monthly (descriptive series over the whole panel) -------------------
+flow_months <- seq(month_start, gtf_last_month, by = "month")
+gas_origin_flows_monthly <- map_dfr(flow_months, \(d) {
+  solve_months(d) |> mutate(date = d, .after = iso3)
+}) |>
+  arrange(country, date)
+
+# ---- 5.3 Exposure windows (00_setup.R) ---------------------------------------
+window_months <- map(exposure_windows,
+                     \(w) seq(as.Date(w$from), as.Date(w$to), by = "month"))
+gas_origin_flow_windows <- imap_dfr(window_months, \(dates, w) {
+  solve_months(dates) |> mutate(window = w, .after = iso3)
+})
+
+
+################################################################################
+# 6. Eurostat formula on the same concept (annual)
 ################################################################################
 # Eurostat's documented formula, computed from Eurostat's own data:
 #   num_C = I_RU,C + sum_j I_j,C * I_RU,j / (PROD_j + I_Tot,j)
 #   share of imports = num_C / I_Tot,C            (= published values)
 #   share of supply  = num_C * (I-E)/I / (I - E + PROD_C)   (documented)
 # Imports declared "not specified" (NSP) count as non-Russian, as in
-# Eurostat. The results sit next to the flow-based shares.
+# Eurostat. ti / te / pr carry a period column `time`.
 
-eurostat_formula <- function(years) {
-  ti <- get_eurostat("nrg_ti_gas", type = "code", time_format = "num",
-                     filters = list(siec = "G3000", unit = "MIO_M3",
-                                    time = years)) |>
-    select(geo, partner, time, values)
-  te <- get_eurostat("nrg_te_gas", type = "code", time_format = "num",
-                     filters = list(siec = "G3000", unit = "MIO_M3",
-                                    partner = "TOTAL", time = years)) |>
-    select(geo, time, exp = values)
-  pr <- get_eurostat("nrg_cb_gas", type = "code", time_format = "num",
-                     filters = list(nrg_bal = "IPRD", siec = "G3000",
-                                    unit = "MIO_M3", time = years)) |>
-    select(geo, time, prod = values)
-
+eurostat_core <- function(ti, te, pr) {
   base <- ti |> filter(partner == "TOTAL") |> select(geo, time, imp = values) |>
     left_join(te, by = c("geo", "time")) |>
     left_join(pr, by = c("geo", "time")) |>
@@ -270,12 +383,48 @@ eurostat_formula <- function(years) {
                                                (imp - exp + prod)),
            iso3 = countrycode(geo, "eurostat", "iso3c", warn = FALSE)) |>
     filter(!is.na(iso3)) |>
-    select(iso3, year = time, es_share_imports, es_share_supply)
+    select(iso3, time, es_share_imports, es_share_supply)
 }
+
+# ---- 6.1 Annual ----------------------------------------------------------------
+eurostat_annual_tables <- function(years) {
+  list(
+    ti = get_eurostat("nrg_ti_gas", type = "code", time_format = "num",
+                      filters = list(siec = "G3000", unit = "MIO_M3",
+                                     time = years)) |>
+      select(geo, partner, time, values),
+    te = get_eurostat("nrg_te_gas", type = "code", time_format = "num",
+                      filters = list(siec = "G3000", unit = "MIO_M3",
+                                     partner = "TOTAL", time = years)) |>
+      select(geo, time, exp = values),
+    pr = get_eurostat("nrg_cb_gas", type = "code", time_format = "num",
+                      filters = list(nrg_bal = "IPRD", siec = "G3000",
+                                     unit = "MIO_M3", time = years)) |>
+      select(geo, time, prod = values)
+  )
+}
+es_a <- eurostat_annual_tables(flow_years)
 
 # Eurostat formula for ALL reporting countries (also those without flow
 # data, e.g. Norway, Bosnia, Malta); used in 02_build_panel.R
-gas_origin_eurostat <- eurostat_formula(flow_years)
+gas_origin_eurostat <- eurostat_core(es_a$ti, es_a$te, es_a$pr) |>
+  rename(year = time)
+
+# ---- 6.2 No monthly Eurostat version -----------------------------------------
+# The monthly tables (nrg_ti_gasm) mostly lack the partner breakdown: summed
+# over 2017-2019 they give e.g. SVK 0%, HUN 0%, POL 0.3% Russian against
+# 93%, 80%, 53% annually (checked 12 Nov 2026). Monthly values and the
+# exposure windows therefore use the flows only.
+
+gas_origin_windows <- gas_origin_flow_windows |>
+  select(iso3, window, ru_share_supply_flow, ru_share_imports_flow,
+         imputed_share, entsog_share, n_gaps) |>
+  filter(!is.na(iso3))
+
+
+################################################################################
+# 7. Comparison flows vs Eurostat (annual)
+################################################################################
 
 published <- get_eurostat("nrg_ind_idogas", type = "code", time_format = "num",
                           filters = list(partner = "RU", siec = "G3000",
@@ -308,31 +457,52 @@ gas_origin_comparison |>
 
 
 ################################################################################
-# 6. Checks
+# 8. Checks
 ################################################################################
 
-# 6.1 Shares lie between 0 and 1
-for (v in c("ru_share_imports_flow", "ru_share_supply_flow")) {
-  stopifnot(all(gas_origin_flows[[v]] >= -1e-9 &
-                gas_origin_flows[[v]] <= 1 + 1e-9, na.rm = TRUE))
+# 8.1 Shares lie between 0 and 1
+for (d in list(gas_origin_flows, gas_origin_flows_monthly, gas_origin_flow_windows)) {
+  for (v in c("ru_share_imports_flow", "ru_share_supply_flow")) {
+    stopifnot(all(d[[v]] >= -1e-9 & d[[v]] <= 1 + 1e-9, na.rm = TRUE))
+  }
 }
 
-# 6.2 Nodes without an ISO-3 code (should be none)
+# 8.2 Nodes without an ISO-3 code (should be none)
 gas_origin_flows |> filter(is.na(iso3)) |> distinct(country)
 
-# 6.3 Countries with a large imputed part in the base years (> 10%)
+# 8.3 Countries with a large imputed part in the base years (> 10%)
 gas_origin_flows |>
   filter(year %in% base_periods$main$years, imputed_share > 0.1) |>
   select(country, year, imputed_share)
 
-# 6.4 Nodes without Eurostat production data (production set to 0)
+# 8.4 Nodes without Eurostat production data (production set to 0)
 setdiff(gas_origin_flows$iso3, production$iso3)
 
+# 8.5 Monthly consistency: monthly values summed to years must reproduce
+#     the annual solve where monthly and annual production agree.
+#     Annual window 2017-2019 pooled vs mean of annual shares (should be close)
+gas_origin_flow_windows |>
+  filter(window == "w1719m") |>
+  select(iso3, pooled = ru_share_supply_flow) |>
+  inner_join(gas_origin_flows |> filter(year %in% 2017:2019) |>
+               group_by(iso3) |>
+               summarise(annual_mean = mean(ru_share_supply_flow, na.rm = TRUE)),
+             by = "iso3") |>
+  summarise(cor = cor(pooled, annual_mean, use = "complete.obs"),
+            max_gap_pp = 100 * max(abs(pooled - annual_mean), na.rm = TRUE))
+
+# 8.6 Months with a missing supply share (production not reported yet)
+gas_origin_flows_monthly |>
+  filter(is.na(ru_share_supply_flow), !is.na(ru_share_imports_flow)) |>
+  count(iso3) |> print(n = Inf)
+
 
 ################################################################################
-# 7. Save
+# 9. Save
 ################################################################################
 
-saveRDS(gas_origin_flows,      file.path(dir_processed, "gas_origin_flows.rds"))
-saveRDS(gas_origin_comparison, file.path(dir_processed, "gas_origin_comparison.rds"))
-saveRDS(gas_origin_eurostat,   file.path(dir_processed, "gas_origin_eurostat.rds"))
+saveRDS(gas_origin_flows,            file.path(dir_processed, "gas_origin_flows.rds"))
+saveRDS(gas_origin_flows_monthly,    file.path(dir_processed, "gas_origin_flows_monthly.rds"))
+saveRDS(gas_origin_eurostat,         file.path(dir_processed, "gas_origin_eurostat.rds"))
+saveRDS(gas_origin_windows,          file.path(dir_processed, "gas_origin_windows.rds"))
+saveRDS(gas_origin_comparison,       file.path(dir_processed, "gas_origin_comparison.rds"))

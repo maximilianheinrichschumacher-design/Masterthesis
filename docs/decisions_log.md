@@ -62,3 +62,12 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   2017-2019); Nettoimporteur erst 2020 (außerhalb Basisperiode, Covid).
 - 12.11.2026 Transitpipelines (OPAL, Yamal, TAG): keine routenspezifische
   Behandlung; Exposure misst den Gasmix des integrierten Marktes.
+- 12.11.2026 Monatliche russische Gasanteile (Flüsse) 2010-2026 als
+  deskriptive Variablen im Panel; Exposure bleibt jährlich (2017-2019).
+  Alternative Horizonte als Robustheit aus Monatsdaten (exposure_windows:
+  2017-19 gepoolt, 2019-21, 2021, Feb 2021-Jan 2022).
+- 12.11.2026 Eurostat-Monatsdaten nach Partner (nrg_ti_gasm) unbrauchbar
+  (SVK, HUN 0 % russisch) -> keine monatliche Eurostat-Variante.
+- 12.11.2026 IEA-Lücken (N/A) ab 2021 mit ENTSOG Physical Flow gefüllt
+  (Umrechnung kalibriert je Punkt, sonst Median 0,0895 mcm/GWh). ENTSOG-API
+  liefert nur die letzten 5 Jahre; 2019-2020 bleibt imputiert.

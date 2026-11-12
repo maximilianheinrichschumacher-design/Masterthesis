@@ -392,6 +392,25 @@ eurostat_annual <- eurostat_panel |>
   # full_join: Switzerland has flow data but no Eurostat rows
   full_join(gas_origin, by = c("iso_3_code", "year"))
 
+# ---- 5.3 Monthly Russian shares (descriptive) --------------------------------
+# Flow-based only (no usable monthly Eurostat partner data, Step 10).
+# Monthly values carry storage and single net-export months, so they are
+# for description, not for the exposure. LVA and EST are set to NA (flows
+# from Russia into Latvia missing in the IEA data, see 5.1); structural
+# zeros are 0.
+ru_monthly <- readRDS(file.path(dir_processed, "gas_origin_flows_monthly.rds")) |>
+  transmute(iso_3_code = iso3, date,
+            ru_sup_flow_m      = ru_share_supply_flow,
+            ru_imp_flow_m      = ru_share_imports_flow,
+            ru_direct_mcm_m    = ru_direct_mcm,
+            gas_import_mcm_m   = import_mcm,
+            flow_entsog_share_m  = entsog_share,
+            flow_imputed_share_m = imputed_share,
+            flow_gaps_m        = n_gaps) |>
+  filter(!is.na(iso_3_code)) |>
+  mutate(across(c(ru_sup_flow_m, ru_imp_flow_m),
+                ~ ifelse(iso_3_code %in% flow_unreliable, NA, .x)))
+
 
 ################################################################################
 # 6. Country-level pre-war variables for chosen base periods
@@ -469,6 +488,64 @@ country_vars_list <- map(base_periods,
 # Main specification (defines the main sample)
 country_vars <- country_vars_list$main
 
+# ---- 6.2 Alternative exposure horizons from monthly data (robustness) --------
+# Windows in 00_setup.R (exposure_windows). Over the window's months:
+#   RU_i = flow-based supply share with flows summed over the window
+#          (01_gas_origin_flows.R, gas_origin_windows.rds); LVA, EST and
+#          countries without flow data take the mean annual Eurostat supply
+#          share of the window's years (ru_flow_filled)
+#   G_i  = sum gas TWh / sum total generation TWh (Ember, monthly)
+# Standardised on the main sample, like the main exposure.
+gas_origin_windows <- readRDS(file.path(dir_processed, "gas_origin_windows.rds"))
+
+build_window_vars <- function(w, name) {
+  dates <- seq(as.Date(w$from), as.Date(w$to), by = "month")
+
+  ember_w <- monthly |>
+    filter(date %in% dates) |>
+    group_by(iso_3_code) |>
+    summarise(gas_share_gen_pre = sum(generation_t_wh_gas, na.rm = TRUE) /
+                                  sum(generation_t_wh_total_generation, na.rm = TRUE),
+              n_months_pre = n(), .groups = "drop")
+
+  eurostat_w <- eurostat_annual |>
+    filter(year %in% unique(year(dates))) |>
+    group_by(iso_3_code) |>
+    summarise(ru_sup_eurostat_pre = mean(ru_sup_eurostat, na.rm = TRUE),
+              .groups = "drop") |>
+    mutate(ru_sup_eurostat_pre = ifelse(is.nan(ru_sup_eurostat_pre), NA,
+                                        ru_sup_eurostat_pre))
+
+  flow_w <- gas_origin_windows |>
+    filter(window == name) |>
+    transmute(iso_3_code = iso3, ru_sup_flow_pre = ru_share_supply_flow,
+              flow_entsog_share_pre = entsog_share, flow_gaps_pre = n_gaps)
+
+  ember_w |>
+    left_join(flow_w,     by = "iso_3_code") |>
+    left_join(eurostat_w, by = "iso_3_code") |>
+    mutate(
+      exp_zero_flag  = iso_3_code %in% structural_zero,
+      ru_flow_filled = (is.na(ru_sup_flow_pre) | iso_3_code %in% flow_unreliable) &
+                       !is.na(ru_sup_eurostat_pre),
+      ru_sup_flow_pre = case_when(exp_zero_flag  ~ 0,
+                                  ru_flow_filled ~ ru_sup_eurostat_pre,
+                                  TRUE           ~ ru_sup_flow_pre),
+      exposure_flow = ifelse(exp_zero_flag, 0, ru_sup_flow_pre * gas_share_gen_pre),
+      short_pre     = n_months_pre < length(dates)
+    ) |>
+    select(iso_3_code, gas_share_gen_pre, ru_sup_flow_pre, ru_flow_filled,
+           flow_entsog_share_pre, flow_gaps_pre, exposure_flow, short_pre) |>
+    mutate(exposure_flow_std = {
+      keep <- iso_3_code %in% country_vars$iso_3_code[country_vars$both_exposures] &
+              !is.na(exposure_flow)
+      (exposure_flow - mean(exposure_flow[keep])) / sd(exposure_flow[keep])
+    }) |>
+    rename_with(~ paste0(.x, w$suffix), -iso_3_code)
+}
+
+window_vars_list <- imap(exposure_windows, build_window_vars)
+
 
 ################################################################################
 # 7. Final panel
@@ -485,6 +562,15 @@ for (p in setdiff(names(country_vars_list), "main")) {
   final_panel <- final_panel |>
     left_join(country_vars_list[[p]], by = "iso_3_code")
 }
+
+# Alternative exposure horizons (monthly windows) and monthly Russian shares
+for (wv in window_vars_list) {
+  final_panel <- final_panel |> left_join(wv, by = "iso_3_code")
+}
+final_panel <- final_panel |>
+  left_join(ru_monthly, by = c("iso_3_code", "date")) |>
+  mutate(across(c(ru_sup_flow_m, ru_imp_flow_m),
+                ~ ifelse(exp_zero_flag, 0, .x)))
 
 final_panel <- final_panel |>
   mutate(
@@ -516,6 +602,9 @@ final_panel <- final_panel |>
     # mechanism outcomes
     starts_with("generation_t_wh_"), coal_share_fossil,
     starts_with("share_of_generation_percent_"), emissions_mt,
+    # descriptive: monthly Russian gas shares (flows) and data-quality flags
+    ru_sup_flow_m, ru_imp_flow_m, ru_direct_mcm_m, gas_import_mcm_m,
+    flow_entsog_share_m, flow_imputed_share_m, flow_gaps_m,
     # robustness variables
     exposure_eurostat_imp_std, exposure_eurostat_imp, ru_imp_eurostat_pre,
     coal_cap_share_pre, oil_share_ru_pre, coal_share_ru_pre, edd,
