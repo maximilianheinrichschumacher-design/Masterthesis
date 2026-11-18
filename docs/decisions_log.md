@@ -85,3 +85,10 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   Repo) und liest danach nur noch diese Kopie. Neubau gegenüber dem Stand
   vom 12.11.: nur ru_sup_flow_m ROU 08/2026 geändert (0,3999 % -> 0,4004 %,
   neue Monatsproduktion bei Eurostat); alle Exposures unverändert.
+- 18.11.2026 Fehlende Brennstoffe bei Ember (Kernkraft, Kohle, Gas usw.)
+  auf 0 gesetzt, wo die Gesamterzeugung vorliegt; Flag gen_zero_filled.
+  Ember-Summe der Quellen = Gesamterzeugung, also konsistent. Zu prüfen:
+  BGR Gas 2015-16, HUN Solar 2015-18 (wohl Lücken in Embers Quelle).
+- 18.11.2026 Österreich: Eurostat-Exposure übernimmt den Flusswert (82 %
+  russisch statt 0 %), Flag ru_eurostat_filled; Importanteil NA.
+  Korrelation Eurostat/Flüsse steigt von 0,96 auf 0,99.

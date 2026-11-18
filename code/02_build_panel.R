@@ -259,6 +259,23 @@ electricity_wide <- country_rows |>
   select(-any_of(c("share_of_generation_percent_net_imports",
                    "share_of_generation_percent_demand")))
 
+# ---- 3.1b Structural zeros by fuel -------------------------------------------
+# Ember leaves out a fuel in months a country does not use it (e.g. nuclear in
+# Austria, coal in Norway, net imports in Cyprus). Ember's total generation
+# equals the sum of the reported sources (check 8.10, max. diff 0.002 TWh),
+# so a missing fuel is 0 in Ember's own accounting. Set to 0 wherever total
+# generation exists; gen_zero_filled counts the filled fuels per row.
+# Full list by country and fuel: Claude Doc "Panel-Check: Nullen und Exposure".
+fuel_cols <- names(electricity_wide)[
+  str_detect(names(electricity_wide), "^(generation_t_wh|share_of_generation_percent)_") &
+    !str_detect(names(electricity_wide), "total_generation|demand")]
+
+electricity_wide <- electricity_wide |>
+  mutate(gen_zero_filled = rowSums(across(all_of(fuel_cols[str_detect(fuel_cols, "^generation_t_wh_")]), is.na)) *
+           !is.na(generation_t_wh_total_generation)) |>
+  mutate(across(all_of(fuel_cols),
+                ~ ifelse(is.na(.x) & !is.na(generation_t_wh_total_generation), 0, .x)))
+
 # ---- 3.2 Carbon intensity and total emissions --------------------------------
 # Taken from the "Total generation" row: intensity of the whole power mix.
 # The intensity on individual source rows is Ember's lifecycle emission
@@ -463,6 +480,12 @@ build_country_vars <- function(base_years, suffix = "") {
       exp_zero_flag = iso_3_code %in% structural_zero,
       across(c(ru_sup_eurostat_pre, ru_sup_flow_pre, ru_imp_eurostat_pre),
              ~ ifelse(exp_zero_flag, 0, .x)),
+      # Countries whose Eurostat origin data are wrong (Austria reports no
+      # partner countries, so Eurostat shows 0% Russian) take the flow-based
+      # supply share; the import share is set to NA (00_setup.R)
+      ru_eurostat_filled  = iso_3_code %in% eurostat_from_flow & !is.na(ru_sup_flow_pre),
+      ru_sup_eurostat_pre = ifelse(ru_eurostat_filled, ru_sup_flow_pre, ru_sup_eurostat_pre),
+      ru_imp_eurostat_pre = ifelse(iso_3_code %in% eurostat_from_flow, NA, ru_imp_eurostat_pre),
       # Exposure index E_i = RU_i x G_i from both data sources
       # (structural zeros: 0 directly, also where G_i is missing)
       exposure_eurostat     = ifelse(exp_zero_flag, 0, ru_sup_eurostat_pre * gas_share_gen_pre),
@@ -614,14 +637,14 @@ final_panel <- final_panel |>
     exposure_eurostat, exposure_flow,
     # exposure ingredients and flags
     ru_sup_eurostat_pre, ru_sup_flow_pre, gas_share_gen_pre,
-    ru_flow_filled, exp_zero_flag,
+    ru_flow_filled, ru_eurostat_filled, exp_zero_flag,
     # pre-war controls (interacted with time in the regressions)
     coal_share_gen_pre, ren_share_gen_pre, solid_cap_share_pre,
     # weather controls
     hdd, cdd, wind_pot, solar_pot, precip, precip_zero_fill,
     # mechanism outcomes
     starts_with("generation_t_wh_"), coal_share_fossil,
-    starts_with("share_of_generation_percent_"), emissions_mt,
+    starts_with("share_of_generation_percent_"), emissions_mt, gen_zero_filled,
     # descriptive: monthly Russian gas shares (flows) and data-quality flags
     ru_sup_flow_m, ru_imp_flow_m, ru_direct_mcm_m, gas_import_mcm_m,
     flow_entsog_share_m, flow_imputed_share_m, flow_gaps_m,

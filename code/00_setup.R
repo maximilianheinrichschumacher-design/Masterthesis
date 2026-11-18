@@ -75,6 +75,13 @@ excluded_countries <- c("RUS", "UKR", "BLR")
 # gas generation). Their exposure is set to 0 (Data Cleaning Log, Step 9).
 structural_zero <- c("CYP", "MNE", "XKX")
 
+# Countries whose Eurostat Russian share (nrg_ind_idogas) is wrong because
+# they report no partner countries: Austria shows 0% although 82% of its
+# supply was Russian (flows, 2017-2019). Their Eurostat exposure uses the
+# flow-based supply share instead, flagged ru_eurostat_filled (decision
+# 18 Nov 2026; Data Cleaning Log Step 4 and 12).
+eurostat_from_flow <- c("AUT")
+
 # Countries whose ERA5 capacity-weighted precipitation (IWP) is empty in the
 # raw files (no hydro capacity to weight by). precip is set to 0 for them
 # and flagged precip_zero_fill (Data Cleaning Log, Step 9).
