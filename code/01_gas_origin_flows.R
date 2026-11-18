@@ -192,7 +192,7 @@ flows_m <- gtf_long |>
 ################################################################################
 
 # Annual (nrg_cb_gas), used for the annual shares
-production <- get_eurostat("nrg_cb_gas",
+production <- get_eurostat_frozen("nrg_cb_gas",
                            filters = list(nrg_bal = "IPRD", siec = "G3000",
                                           unit = "MIO_M3", time = flow_years),
                            type = "code", time_format = "num") |>
@@ -201,7 +201,7 @@ production <- get_eurostat("nrg_cb_gas",
   filter(!is.na(iso3))
 
 # Monthly (nrg_cb_gasm), used for monthly values and windows
-production_m <- get_eurostat("nrg_cb_gasm",
+production_m <- get_eurostat_frozen("nrg_cb_gasm",
                              filters = list(nrg_bal = "IPRD", siec = "G3000",
                                             unit = "MIO_M3"),
                              type = "code", time_format = "date") |>
@@ -389,15 +389,15 @@ eurostat_core <- function(ti, te, pr) {
 # ---- 6.1 Annual ----------------------------------------------------------------
 eurostat_annual_tables <- function(years) {
   list(
-    ti = get_eurostat("nrg_ti_gas", type = "code", time_format = "num",
+    ti = get_eurostat_frozen("nrg_ti_gas", type = "code", time_format = "num",
                       filters = list(siec = "G3000", unit = "MIO_M3",
                                      time = years)) |>
       select(geo, partner, time, values),
-    te = get_eurostat("nrg_te_gas", type = "code", time_format = "num",
+    te = get_eurostat_frozen("nrg_te_gas", type = "code", time_format = "num",
                       filters = list(siec = "G3000", unit = "MIO_M3",
                                      partner = "TOTAL", time = years)) |>
       select(geo, time, exp = values),
-    pr = get_eurostat("nrg_cb_gas", type = "code", time_format = "num",
+    pr = get_eurostat_frozen("nrg_cb_gas", type = "code", time_format = "num",
                       filters = list(nrg_bal = "IPRD", siec = "G3000",
                                      unit = "MIO_M3", time = years)) |>
       select(geo, time, prod = values)
@@ -426,7 +426,7 @@ gas_origin_windows <- gas_origin_flow_windows |>
 # 7. Comparison flows vs Eurostat (annual)
 ################################################################################
 
-published <- get_eurostat("nrg_ind_idogas", type = "code", time_format = "num",
+published <- get_eurostat_frozen("nrg_ind_idogas", type = "code", time_format = "num",
                           filters = list(partner = "RU", siec = "G3000",
                                          unit = "PC", time = flow_years)) |>
   transmute(iso3 = countrycode(geo, "eurostat", "iso3c", warn = FALSE),

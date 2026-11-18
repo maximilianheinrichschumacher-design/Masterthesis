@@ -58,7 +58,7 @@ source("code/00_setup.R")
 # NRG_E: energy sector use, FC: final consumption, FC_E / FC_NE: energy /
 # non-energy use, ID: inland deliveries, IC_CAL / IC_OBS: gross inland
 # consumption (calculated / observed). Used for robustness exposure measures.
-gas_consumption <- get_eurostat(
+gas_consumption <- get_eurostat_frozen(
   id = "nrg_cb_gas",
   filters = list(
     nrg_bal = c("NRG_E", "FC", "FC_E", "FC_NE", "ID", "IC_CAL", "IC_OBS"),
@@ -76,7 +76,7 @@ gas_consumption <- get_eurostat(
 
 # ---- 1.2 Oil and petroleum product imports (thousand tonnes) -----------------
 # Imports from Russia and total imports; robustness exposure measure.
-oil_import <- get_eurostat(
+oil_import <- get_eurostat_frozen(
   id = "nrg_ti_oil",
   filters = list(
     partner = c("RU", "TOTAL"),
@@ -94,7 +94,7 @@ oil_import <- get_eurostat(
 
 # ---- 1.3 Solid fossil fuel imports (thousand tonnes) -------------------------
 # Imports from Russia and total imports; robustness exposure measure.
-coal_import <- get_eurostat(
+coal_import <- get_eurostat_frozen(
   id = "nrg_ti_sff",
   filters = list(
     partner = c("RU", "TOTAL"),
@@ -113,7 +113,7 @@ coal_import <- get_eurostat(
 # ---- 1.4 Natural gas import dependency by country of origin (%) --------------
 # Share of a country's gas supply originating in each partner country,
 # corrected for transit. gas_dep_ru is the first factor of the exposure index.
-gas_import_dependency <- get_eurostat(
+gas_import_dependency <- get_eurostat_frozen(
   id = "nrg_ind_idogas",
   filters = list(
     partner = c("RU", "TOTAL", "NO", "QA", "US", "UK", "NG", "DZ"),
@@ -137,7 +137,7 @@ gas_import_dependency <- get_eurostat(
 # C0000 alone is near zero there. The solid-fuel capacity share therefore
 # adds the three multi-fuel categories that can burn solid fuels (section 5).
 # Note: "solid fuels" also include oil shale (Estonia) and peat (Finland).
-capacity <- get_eurostat(
+capacity <- get_eurostat_frozen(
   id = "nrg_inf_epc",
   filters = list(
     plant_tec = "CAP_NET_ELC",
@@ -581,7 +581,27 @@ final_panel <- final_panel |>
     # Sample for regressions on the flow exposure: all countries with a flow
     # value, i.e. main_sample plus Switzerland (no Eurostat data)
     flow_sample = !is.na(exposure_flow)
+  )
+
+# ---- 7.1 Hand-coded policy indicators (robustness) ---------------------------
+# Definitions, dates and sources in 00_setup.R and docs/sources.md.
+#   eu27            EU-27 member state (EU-only sample)
+#   ets             1 if the power sector is under the EU ETS (or the linked
+#                   Swiss ETS) in that month
+#   iberia_cap      1 for Spain and Portugal, Jun 2022 - Dec 2023
+#   pipeline_ru     direct pipeline link to Russia / Belarus (pre-war)
+#   pipeline_ru_ukr same, plus first entry of transit gas from Ukraine
+final_panel <- final_panel |>
+  left_join(ets_periods, by = "iso_3_code") |>
+  mutate(
+    eu27            = iso_3_code %in% eu27,
+    ets             = as.integer(!is.na(ets_from) & date >= ets_from & date <= ets_to),
+    iberia_cap      = as.integer(iso_3_code %in% iberia_countries &
+                                 date >= iberia_from & date <= iberia_to),
+    pipeline_ru     = as.integer(iso_3_code %in% pipeline_ru_countries),
+    pipeline_ru_ukr = as.integer(iso_3_code %in% pipeline_ru_ukr_countries)
   ) |>
+  select(-ets_from, -ets_to) |>
   rename(main_sample = both_exposures) |>
   relocate(
     # identifiers and sample flags
@@ -608,7 +628,9 @@ final_panel <- final_panel |>
     # robustness variables
     exposure_eurostat_imp_std, exposure_eurostat_imp, ru_imp_eurostat_pre,
     coal_cap_share_pre, oil_share_ru_pre, coal_share_ru_pre, edd,
-    n_months_pre
+    n_months_pre,
+    # hand-coded policy indicators (robustness)
+    eu27, ets, iberia_cap, pipeline_ru, pipeline_ru_ukr
     # then: the same pre-war variables for the other base periods
   ) |>
   arrange(geo, date)
@@ -700,6 +722,44 @@ ci_check <- final_panel |>
 summary(ci_check$rel_diff)
 stopifnot(median(ci_check$rel_diff, na.rm = TRUE) < 0.001,
           max(final_panel$ci_gen, na.rm = TRUE) < 2000)   # gCO2e/kWh; coal ~ 1000
+
+# 8.14 Hand-coded policy indicators
+#      iberia_cap: exactly 19 months each in ESP and PRT, 0 elsewhere.
+#      ets: 1 throughout for EU-27 from 2015 (HRV from 2013) and NOR;
+#      GBR only until Dec 2020; CHE only from Jan 2020; never for the others.
+iberia_months <- final_panel |> filter(iberia_cap == 1) |> count(iso_3_code)
+ets_by_country <- final_panel |>
+  filter(main_period) |>
+  group_by(iso_3_code) |>
+  summarise(ets_months = sum(ets),
+            first = if (any(ets == 1)) min(date[ets == 1]) else as.Date(NA),
+            last  = if (any(ets == 1)) max(date[ets == 1]) else as.Date(NA),
+            .groups = "drop")
+print(ets_by_country, n = Inf)
+stopifnot(
+  setequal(iberia_months$iso_3_code, iberia_countries),
+  all(iberia_months$n == 19),
+  # row-level, because some countries start later in Ember (HRV, ITA, ...)
+  final_panel |>
+    filter(main_period) |>
+    mutate(ets_expected = case_when(
+      iso_3_code %in% c(.env$eu27, "NOR") ~ 1,
+      iso_3_code == "GBR"                 ~ as.numeric(year <= 2020),
+      iso_3_code == "CHE"                 ~ as.numeric(year >= 2020),
+      TRUE                                ~ 0)) |>
+    with(all(ets == ets_expected)),
+  sum(distinct(final_panel, iso_3_code, pipeline_ru)$pipeline_ru) == 7,
+  sum(distinct(final_panel, iso_3_code, pipeline_ru_ukr)$pipeline_ru_ukr) == 10
+)
+
+# 8.15 pipeline_ru against the flow data: direct imports from Russia or
+#      Belarus in 2017-2019. Expected mismatch: LVA (IEA records no direct
+#      Russian imports for Latvia; known gap, Data Cleaning Log).
+final_panel |>
+  filter(year %in% base_periods$main$years) |>
+  group_by(iso_3_code, pipeline_ru) |>
+  summarise(ru_direct_mcm = sum(ru_direct_mcm_m, na.rm = TRUE), .groups = "drop") |>
+  filter((pipeline_ru == 1) != (ru_direct_mcm > 0))
 
 
 ################################################################################

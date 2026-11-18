@@ -1,0 +1,12 @@
+"file","id","filters","downloaded","rows"
+"nrg_cb_gas_7a09d72a_20261118.rds","nrg_cb_gas","list(nrg_bal = \"IPRD\", siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2021)","2026-11-18",301
+"nrg_cb_gasm_f2ac13ea_20261118.rds","nrg_cb_gasm","list(nrg_bal = \"IPRD\", siec = \"G3000\", unit = \"MIO_M3\")","2026-11-18",9266
+"nrg_ti_gas_d64525df_20261118.rds","nrg_ti_gas","list(siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2021)","2026-11-18",50267
+"nrg_te_gas_471c6de9_20261118.rds","nrg_te_gas","list(siec = \"G3000\", unit = \"MIO_M3\", partner = \"TOTAL\", time = 2015:2021)","2026-11-18",301
+"nrg_cb_gas_805626ac_20261118.rds","nrg_cb_gas","list(nrg_bal = \"IPRD\", siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2021)","2026-11-18",301
+"nrg_ind_idogas_82458b2d_20261118.rds","nrg_ind_idogas","list(partner = \"RU\", siec = \"G3000\", unit = \"PC\", time = 2015:2021)","2026-11-18",246
+"nrg_cb_gas_dfcecbd9_20261118.rds","nrg_cb_gas","list(nrg_bal = c(\"NRG_E\", \"FC\", \"FC_E\", \"FC_NE\", \"ID\", \"IC_CAL\", \"IC_OBS\"), siec = \"G3000\", unit = \"TJ_GCV\", time = 2010:2024)","2026-11-18",4515
+"nrg_ti_oil_038a9826_20261118.rds","nrg_ti_oil","list(partner = c(\"RU\", \"TOTAL\"), siec = \"O4000\", unit = \"THS_T\", time = 2010:2024)","2026-11-18",1290
+"nrg_ti_sff_2617261a_20261118.rds","nrg_ti_sff","list(partner = c(\"RU\", \"TOTAL\"), siec = \"C0000X0350-0370\", unit = \"THS_T\", time = 2010:2024)","2026-11-18",1290
+"nrg_ind_idogas_8db87445_20261118.rds","nrg_ind_idogas","list(partner = c(\"RU\", \"TOTAL\", \"NO\", \"QA\", \"US\", \"UK\", \"NG\", \"DZ\"), siec = \"G3000\", unit = \"PC\", time = 2015:2020)","2026-11-18",1722
+"nrg_inf_epc_a1e26927_20261118.rds","nrg_inf_epc","list(plant_tec = \"CAP_NET_ELC\", operator = \"TOTAL\", unit = \"MW\", siec = c(\"TOTAL\", \"G3000\", \"C0000\", \"SF_LF\", \"SF_G3000\", \"SF_LF_G3000\", \"O4000\", \"N9000\", \"RA100\", \"RA200\", \"RA300\", \"RA420\", \"R5000_W6000\"), time = 2010:2024)","2026-11-18",7995

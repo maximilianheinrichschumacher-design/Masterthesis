@@ -71,3 +71,17 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
 - 12.11.2026 IEA-Lücken (N/A) ab 2021 mit ENTSOG Physical Flow gefüllt
   (Umrechnung kalibriert je Punkt, sonst Median 0,0895 mcm/GWh). ENTSOG-API
   liefert nur die letzten 5 Jahre; 2019-2020 bleibt imputiert.
+- 18.11.2026 Von Hand kodierte Variablen: eu27, ets (EU-27 + NOR; GBR bis
+  12/2020; CHE ab 01/2020 über die Verknüpfung), iberia_cap (ESP, PRT,
+  06/2022-12/2023, 19 Monate), pipeline_ru (DEU, POL, LTU, LVA, EST, FIN,
+  TUR) und pipeline_ru_ukr (+ SVK, HUN, ROU). Definitionen in 00_setup.R,
+  Checks 8.14/8.15. Bisherige 139 Spalten nach Neubau unverändert.
+- 18.11.2026 Ember-Emissionsfaktoren geprüft: je Land und Brennstoff
+  zeitlich konstant (Gas DEU 459, ESP 524, NLD 428 g/kWh in allen Jahren;
+  Bioenergie 230, Other fossil 700). ci_gen misst also nur den Brennstoff-
+  mix mit festen Gewichten, keine Wirkungsgradänderungen.
+- 18.11.2026 Eurostat-Rohdaten eingefroren: get_eurostat_frozen() speichert
+  jede Abfrage einmal unter data/raw/eurostat/ (11 Tabellen, 118 KB, im
+  Repo) und liest danach nur noch diese Kopie. Neubau gegenüber dem Stand
+  vom 12.11.: nur ru_sup_flow_m ROU 08/2026 geändert (0,3999 % -> 0,4004 %,
+  neue Monatsproduktion bei Eurostat); alle Exposures unverändert.

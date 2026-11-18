@@ -18,3 +18,7 @@ C:/Masterarbeit_Daten/
 The path is set once in `code/00_setup.R` (`raw_dir`). If you move the folder, change it there.
 
 Rule: never edit raw files. Save every new download with its date in the file name and log it in `docs/sources.md`.
+
+## Exception: frozen Eurostat tables (in the repository)
+
+`data/raw/eurostat/` holds the Eurostat API downloads used by the scripts (11 queries, about 120 KB, downloaded 18 Nov 2026). They are small, so they are versioned in Git and make the exposure reproducible even when Eurostat revises its data. `manifest.csv` lists each file with its dataset code, filters, download date and number of rows. See `get_eurostat_frozen()` in `code/00_setup.R`.

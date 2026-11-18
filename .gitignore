@@ -25,3 +25,6 @@
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Literature PDFs (copyright, not shared)
+Literature/

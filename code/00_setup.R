@@ -79,3 +79,94 @@ structural_zero <- c("CYP", "MNE", "XKX")
 # raw files (no hydro capacity to weight by). precip is set to 0 for them
 # and flagged precip_zero_fill (Data Cleaning Log, Step 9).
 precip_zero_countries <- c("DNK", "EST", "HUN", "NLD", "MLT", "CYP", "XKX")
+
+
+# ---- Hand-coded policy indicators (robustness) -------------------------------
+# Built in 02_build_panel.R section 7.1; sources in docs/sources.md.
+
+# EU-27 member states (membership since before 2015; UK left on 31 Jan 2020).
+# Used for the EU-only sample.
+eu27 <- c("AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN",
+          "FRA", "DEU", "GRC", "HUN", "IRL", "ITA", "LVA", "LTU", "LUX",
+          "MLT", "NLD", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE")
+
+# EU ETS coverage of the power sector, by country: first and last month
+# under the EU ETS (or a linked system). Countries not listed: never covered.
+#   - EU-27: whole panel; Croatia from 1 Jan 2013 (EU ETS entry).
+#   - Norway: EEA member, in the EU ETS since 2008.
+#   - United Kingdom: left the EU ETS on 31 Dec 2020, UK ETS from 1 Jan 2021
+#     (Northern Ireland's power plants stay in the EU ETS; ignored, since
+#     Ember reports the UK as one country).
+#   - Switzerland: Swiss ETS linked to the EU ETS from 1 Jan 2020.
+ets_periods <- tibble::tribble(
+  ~iso_3_code, ~ets_from,    ~ets_to,
+  "NOR",       "2008-01-01", NA,
+  "GBR",       "2005-01-01", "2020-12-01",
+  "CHE",       "2020-01-01", NA,
+  "HRV",       "2013-01-01", NA
+) |>
+  dplyr::bind_rows(
+    tibble::tibble(iso_3_code = setdiff(eu27, "HRV"),
+                   ets_from = "2005-01-01", ets_to = NA)
+  ) |>
+  dplyr::mutate(ets_from = as.Date(ets_from),
+                ets_to   = as.Date(ifelse(is.na(ets_to), "2099-12-01", ets_to)))
+
+# Iberian exception: cap on the gas price used for power generation in
+# Spain and Portugal, applied from 15 June 2022 until 31 December 2023.
+# June 2022 counts as a cap month (cap in force for half the month), so the
+# dummy is 1 for 19 months.
+iberia_countries <- c("ESP", "PRT")
+iberia_from      <- as.Date("2022-06-01")
+iberia_to        <- as.Date("2023-12-01")
+
+# Direct pipeline link to Russia (country level, pre-war 2017-2019):
+# pipeline_ru     = border entry point for gas coming directly from Russia
+#                   or Belarus (Belarus counts as Russian source, as in
+#                   01_gas_origin_flows.R):
+#                   DEU (Nord Stream, Greifswald), POL (Yamal, Kondratki /
+#                   Wysokoje), LTU (Kotlovka, from Belarus), LVA (Korneti,
+#                   Izborsk-Incukalns), EST (Varska, Narva), FIN (Imatra),
+#                   TUR (Blue Stream; TurkStream from 2020).
+# pipeline_ru_ukr = pipeline_ru plus first entry of Russian transit gas from
+#                   Ukraine: SVK (Velke Kapusany), HUN (Beregdaroc),
+#                   ROU (Isaccea, Mediesu Aurit). POL (Hermanowice) is
+#                   already in pipeline_ru.
+pipeline_ru_countries     <- c("DEU", "POL", "LTU", "LVA", "EST", "FIN", "TUR")
+pipeline_ru_ukr_countries <- c(pipeline_ru_countries, "SVK", "HUN", "ROU")
+
+
+# ---- Frozen Eurostat downloads -----------------------------------------------
+# Eurostat revises its tables, so live downloads can silently change the
+# exposure. get_eurostat_frozen() downloads a table once, saves it as
+# data/raw/eurostat/<id>_<hash of the query>_<YYYYMMDD>.rds and afterwards
+# always reads the newest saved copy. Each query (id + filters) is stored
+# separately and listed in data/raw/eurostat/manifest.csv.
+# To refresh on purpose: delete (or move) the file, rerun, and log the new
+# download date in docs/sources.md.
+dir_eurostat <- "data/raw/eurostat"
+dir.create(dir_eurostat, recursive = TRUE, showWarnings = FALSE)
+
+get_eurostat_frozen <- function(id, ...) {
+  key   <- paste0(id, "_", substr(rlang::hash(list(id, list(...))), 1, 8))
+  saved <- sort(list.files(dir_eurostat, pattern = paste0("^", key, "_[0-9]{8}[.]rds$"),
+                           full.names = TRUE))
+  if (length(saved) > 0) return(readRDS(saved[length(saved)]))
+
+  x    <- eurostat::get_eurostat(id, ...)
+  file <- file.path(dir_eurostat, paste0(key, "_", format(Sys.Date(), "%Y%m%d"), ".rds"))
+  saveRDS(x, file)
+  manifest <- file.path(dir_eurostat, "manifest.csv")
+  args     <- list(...)
+  entry    <- data.frame(
+    file       = basename(file),
+    id         = id,
+    filters    = paste(deparse(args$filters, width.cutoff = 500L), collapse = ""),
+    downloaded = format(Sys.Date()),
+    rows       = nrow(x)
+  )
+  write.table(entry, manifest, sep = ",", row.names = FALSE,
+              col.names = !file.exists(manifest), append = file.exists(manifest))
+  message("Eurostat ", id, " downloaded and frozen as ", basename(file))
+  x
+}
