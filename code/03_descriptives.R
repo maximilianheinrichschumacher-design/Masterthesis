@@ -225,11 +225,12 @@ save_fig(map_ci_change, "map_ci_change_2019_2022", width = 7.5, height = 6.2)
 ################################################################################
 # 2. Country page (template)
 ################################################################################
-# One page per country with four panels:
+# One page per country with five panels:
 #   A carbon intensity (monthly and 12-month mean), base period shaded
-#   B generation mix by fuel (annual shares)
-#   C coal and gas generation (12-month mean, TWh)
-#   D Russian share of gas supply: flows (monthly) and Eurostat (annual)
+#   B Russian share of gas supply: flows (monthly) and Eurostat (annual)
+#   C generation by fuel in TWh per year, with demand (shows demand changes)
+#   D generation mix by fuel (annual shares)
+#   E coal and gas generation (12-month mean, TWh)
 # Missing generation by fuel is set to 0 here: Ember leaves out fuels a
 # country does not use (e.g. nuclear in Austria).
 
@@ -296,16 +297,40 @@ country_page <- function(iso, from = as.Date("2015-01-01"),
     mutate(share = twh / sum(twh), fuel = factor(fuel, levels = names(fuel_cols))) |>
     ungroup()
 
+  # Annual demand = generation + net imports (Ember "Demand"); a gap between
+  # the bar top and the demand mark shows net imports (mark above) or net
+  # exports (mark below)
+  demand <- d |>
+    group_by(year) |>
+    summarise(demand = sum(generation_t_wh_demand), .groups = "drop")
+
+  # C: generation mix in TWh, with demand
+  pC <- ggplot(mix, aes(factor(year), twh)) +
+    geom_col(aes(fill = fuel), width = 0.75, colour = "white", linewidth = 0.3) +
+    geom_errorbar(data = demand, aes(x = factor(year), ymin = demand, ymax = demand,
+                                     linetype = "Demand"),
+                  inherit.aes = FALSE, width = 0.9, linewidth = 0.8, colour = col_text,
+                  na.rm = TRUE) +
+    scale_fill_manual(values = fuel_cols, name = NULL) +
+    scale_linetype_manual(values = c(Demand = "solid"), name = NULL) +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+    scale_x_discrete(breaks = as.character(seq(2015, 2024, 2))) +
+    labs(title = "C  Generation by fuel",
+         subtitle = "Annual generation (bars) and demand incl. net imports (line)",
+         x = NULL, y = "TWh per year") +
+    theme_thesis() +
+    theme(panel.grid.major.x = element_blank())
+
+  # D: generation mix, annual shares
   pB <- ggplot(mix, aes(factor(year), share, fill = fuel)) +
     geom_col(width = 0.75, colour = "white", linewidth = 0.3) +
     scale_fill_manual(values = fuel_cols, name = NULL) +
     scale_y_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.02))) +
     scale_x_discrete(breaks = as.character(seq(2015, 2024, 2))) +
-    labs(title = "B  Generation mix",
+    labs(title = "D  Generation mix",
          subtitle = "Share of annual generation by fuel", x = NULL, y = NULL) +
     theme_thesis() +
-    theme(panel.grid.major.x = element_blank(), legend.position = "right",
-          legend.key.size = unit(0.35, "cm"))
+    theme(panel.grid.major.x = element_blank())
 
   # C: coal and gas generation
   cg <- d |>
@@ -314,7 +339,7 @@ country_page <- function(iso, from = as.Date("2015-01-01"),
     filter(!is.na(twh))
   cg_lab <- cg |> group_by(fuel) |> slice_max(date, n = 1) |> ungroup()
 
-  pC <- ggplot(cg, aes(date, twh, colour = fuel)) +
+  pE <- ggplot(cg, aes(date, twh, colour = fuel)) +
     shade + war +
     geom_line(linewidth = 0.9) +
     geom_text(data = cg_lab, aes(label = fuel), hjust = -0.15, size = 2.8,
@@ -324,7 +349,7 @@ country_page <- function(iso, from = as.Date("2015-01-01"),
                  limits = c(from, to), expand = expansion(mult = c(0.01, 0.12))) +
     scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.08))) +
     coord_cartesian(clip = "off") +
-    labs(title = "C  Coal and gas generation",
+    labs(title = "E  Coal and gas generation",
          subtitle = "12-month centred mean of monthly generation",
          x = NULL, y = "TWh per month") +
     theme_thesis()
@@ -352,7 +377,7 @@ country_page <- function(iso, from = as.Date("2015-01-01"),
     x_dates +
     scale_y_continuous(labels = scales::percent, limits = c(0, 1),
                        expand = expansion(mult = c(0, 0.02))) +
-    labs(title = "D  Russian share of gas supply",
+    labs(title = "B  Russian share of gas supply",
          subtitle = if (iso %in% eurostat_from_flow)
            "Flows only: Eurostat reports no origin countries for this country"
          else "Physical flows (IEA, ENTSOG) and Eurostat formula (nrg_ti_gas)",
@@ -375,7 +400,7 @@ country_page <- function(iso, from = as.Date("2015-01-01"),
   if (iso %in% eurostat_from_flow)
     sub <- paste0(sub, " (Eurostat value taken from flows)")
 
-  (pA + pB) / (pC + pD) +
+  ((pA | pD) / ((pC | pB) + plot_layout(guides = "collect")) / (pE | plot_spacer())) +
     plot_annotation(
       title = header, subtitle = sub,
       caption = "Shaded: base period 2017–2019. Dashed line: Russian invasion of Ukraine (Feb 2022). Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat.",
@@ -385,10 +410,10 @@ country_page <- function(iso, from = as.Date("2015-01-01"),
 
 # Template run for one country; after approval: walk over all countries
 example_country <- "DEU"
-save_fig(country_page("AUT"), "AUT", width = 11, height = 7.5, dir = dir_country)  # check: no Eurostat line
-save_fig(country_page(example_country), example_country, width = 11, height = 7.5,
+save_fig(country_page("AUT"), "AUT", width = 11, height = 10.5, dir = dir_country)  # check: no Eurostat line
+save_fig(country_page(example_country), example_country, width = 11, height = 10.5,
          dir = dir_country)
 
 # for (iso in sort(unique(panel$iso_3_code[panel$flow_sample]))) {
-#   save_fig(country_page(iso), iso, width = 11, height = 7.5, dir = dir_country)
+#   save_fig(country_page(iso), iso, width = 11, height = 10.5, dir = dir_country)
 # }
