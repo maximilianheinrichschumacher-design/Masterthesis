@@ -10,3 +10,6 @@
 "nrg_ti_sff_2617261a_20261118.rds","nrg_ti_sff","list(partner = c(\"RU\", \"TOTAL\"), siec = \"C0000X0350-0370\", unit = \"THS_T\", time = 2010:2024)","2026-11-18",1290
 "nrg_ind_idogas_8db87445_20261118.rds","nrg_ind_idogas","list(partner = c(\"RU\", \"TOTAL\", \"NO\", \"QA\", \"US\", \"UK\", \"NG\", \"DZ\"), siec = \"G3000\", unit = \"PC\", time = 2015:2020)","2026-11-18",1722
 "nrg_inf_epc_a1e26927_20261118.rds","nrg_inf_epc","list(plant_tec = \"CAP_NET_ELC\", operator = \"TOTAL\", unit = \"MW\", siec = c(\"TOTAL\", \"G3000\", \"C0000\", \"SF_LF\", \"SF_G3000\", \"SF_LF_G3000\", \"O4000\", \"N9000\", \"RA100\", \"RA200\", \"RA300\", \"RA420\", \"R5000_W6000\"), time = 2010:2024)","2026-11-18",7995
+"nrg_ti_gas_ef2e1691_20261118.rds","nrg_ti_gas","list(siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2025)","2026-11-18",71810
+"nrg_te_gas_ec8115e1_20261118.rds","nrg_te_gas","list(siec = \"G3000\", unit = \"MIO_M3\", partner = \"TOTAL\", time = 2015:2025)","2026-11-18",430
+"nrg_cb_gas_67c04832_20261118.rds","nrg_cb_gas","list(nrg_bal = \"IPRD\", siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2025)","2026-11-18",473

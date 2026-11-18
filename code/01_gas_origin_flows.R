@@ -410,6 +410,15 @@ es_a <- eurostat_annual_tables(flow_years)
 gas_origin_eurostat <- eurostat_core(es_a$ti, es_a$te, es_a$pr) |>
   rename(year = time)
 
+# ---- 6.1b Descriptive annual series 2015-2025 (not used for the exposure) ----
+# Same formula over a longer horizon, only for the country figures
+# (03_descriptives.R): shows how the Eurostat-based Russian share developed
+# after 2021. Separate (frozen) query, so the exposure inputs stay unchanged.
+descriptive_years <- 2015:2025
+es_long <- eurostat_annual_tables(descriptive_years)
+gas_origin_eurostat_long <- eurostat_core(es_long$ti, es_long$te, es_long$pr) |>
+  rename(year = time)
+
 # ---- 6.2 No monthly Eurostat version -----------------------------------------
 # The monthly tables (nrg_ti_gasm) mostly lack the partner breakdown: summed
 # over 2017-2019 they give e.g. SVK 0%, HUN 0%, POL 0.3% Russian against
@@ -504,5 +513,6 @@ gas_origin_flows_monthly |>
 saveRDS(gas_origin_flows,            file.path(dir_processed, "gas_origin_flows.rds"))
 saveRDS(gas_origin_flows_monthly,    file.path(dir_processed, "gas_origin_flows_monthly.rds"))
 saveRDS(gas_origin_eurostat,         file.path(dir_processed, "gas_origin_eurostat.rds"))
+saveRDS(gas_origin_eurostat_long,    file.path(dir_processed, "gas_origin_eurostat_long.rds"))
 saveRDS(gas_origin_windows,          file.path(dir_processed, "gas_origin_windows.rds"))
 saveRDS(gas_origin_comparison,       file.path(dir_processed, "gas_origin_comparison.rds"))
