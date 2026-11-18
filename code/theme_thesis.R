@@ -44,6 +44,11 @@ fuel_cols <- c(Coal = "#4d4d4d", Gas = "#c8742c", Nuclear = "#a8487a",
                Hydro = "#3b75af", Wind = "#5c9e4a", Solar = "#e8c13a",
                Other = "#a9a9a9")
 
+# Exposure groups (thirds of the main sample), light -> dark, and the focal
+# country the text is about (always ochre, drawn on top, labelled directly)
+th_group_cols <- c(Low = "#93b6d9", Medium = "#3b75af", High = "#17375a")
+th_focal      <- "#c8742c"
+
 # Maps and other magnitudes / changes
 th_seq_blue  <- c("#e6eef7", "#c3d6ea", "#93b6d9", "#5f91c3", "#3b75af", "#24507f")  # exposure
 th_seq_ochre <- c("#f7e8d8", "#efcfac", "#e2a874", "#c8742c", "#9c561c", "#6b3a12")  # intensity level

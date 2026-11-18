@@ -393,3 +393,157 @@ for (iso in c("DEU", "AUT")) {
 # for (iso in sort(unique(panel$iso_3_code[panel$flow_sample]))) {
 #   save_thesis_pages(country_pages(iso), iso, width = 11, height = 10.5, dir = dir_country)
 # }
+
+
+################################################################################
+# 3. Cross-country descriptives by exposure group (focal country highlighted)
+################################################################################
+# Exposure groups: thirds of the main sample by exposure_flow (2017-2019).
+# Group lines are unweighted means over countries (each country counts once).
+# Quarterly values, as planned for the main event study.
+#   Fig 4  Russian share of gas supply by group (did the shock hit as expected?)
+#   Fig 5  carbon intensity, deviation from each country's 2017-2019 mean of
+#          the same calendar month (removes seasons and country levels)
+#   Fig 6  change in carbon intensity (2022 vs 2017-2019) against exposure
+
+library(ggrepel)
+
+grp <- panel |>
+  filter(main_sample) |>
+  distinct(iso_3_code, geo, exposure_flow) |>
+  mutate(group = cut(exposure_flow,
+                     breaks = quantile(exposure_flow, c(0, 1/3, 2/3, 1)),
+                     labels = names(th_group_cols), include.lowest = TRUE))
+grp_ranges <- grp |> group_by(group) |>
+  summarise(n = n(), lo = min(exposure_flow), hi = max(exposure_flow), .groups = "drop")
+grp_label <- with(grp_ranges, setNames(
+  sprintf("%s (n = %d, %.3f–%.3f)", group, n, lo, hi), group))
+
+# Group lines use a balanced sample, so countries entering or leaving do not
+# move the averages: from 2017 (start of the base period), without the
+# short-pre-period countries (BIH, HRV, LUX, TUR, XKX). Fig 4 additionally
+# needs a flow value in every quarter (drops e.g. EST, LVA, NOR, MLT, whose
+# monthly flows are missing or unreliable, and countries with flow gaps).
+fig_from <- as.Date("2017-01-01"); fig_to <- as.Date("2024-12-01")
+
+dq <- panel |>
+  filter(main_sample, !short_pre, date >= fig_from, date <= fig_to) |>
+  inner_join(grp |> select(iso_3_code, group), by = "iso_3_code") |>
+  group_by(iso_3_code, month) |>
+  mutate(ci_dev = ci_gen - mean(ci_gen[year %in% base_periods$main$years], na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(quarter = floor_date(date, "quarter"))
+n_quarters <- n_distinct(dq$quarter)
+
+# Quarterly country values; keep countries observed in every quarter
+country_quarters <- function(var) {
+  dq |>
+    group_by(iso_3_code, group, quarter) |>
+    summarise(v = mean(.data[[var]], na.rm = TRUE), .groups = "drop") |>
+    filter(is.finite(v)) |>
+    group_by(iso_3_code) |>
+    filter(n() == n_quarters) |>
+    ungroup()
+}
+
+# Quarterly group means plus the focal country as its own series
+group_series <- function(var, focal) {
+  cq <- country_quarters(var)
+  by_group <- cq |>
+    group_by(group, quarter) |>
+    summarise(v = mean(v), n = n_distinct(iso_3_code), .groups = "drop") |>
+    mutate(series = as.character(group))
+  foc <- dq |>
+    filter(iso_3_code == focal) |>
+    group_by(quarter) |>
+    summarise(v = mean(.data[[var]], na.rm = TRUE), .groups = "drop") |>
+    mutate(series = focal, n = 1L)
+  out <- bind_rows(by_group, foc) |> filter(is.finite(v))
+  attr(out, "countries") <- sort(unique(cq$iso_3_code))
+  out
+}
+
+group_plot <- function(s, focal, title, subtitle, y_scale) {
+  cols <- c(th_group_cols, setNames(th_focal, focal))
+  ends <- s |> group_by(series) |> slice_max(quarter, n = 1) |> ungroup() |>
+    mutate(lab = ifelse(series == focal, grp$geo[grp$iso_3_code == focal],
+                        sprintf("%s (n = %d)", series, n)))
+  ggplot(s, aes(quarter, v, colour = series)) +
+    layer_base_period() + layer_invasion() +
+    geom_hline(yintercept = 0, colour = th_col$ink3, linewidth = 0.3) +
+    geom_line(data = filter(s, series != focal), linewidth = 0.9) +
+    geom_line(data = filter(s, series == focal), linewidth = 1.1) +
+    geom_point(data = filter(s, series == focal), size = 1.3) +
+    geom_text_repel(data = ends, aes(label = lab), direction = "y", hjust = 0,
+                    nudge_x = 60, segment.colour = NA, size = 3.2, family = th_font,
+                    show.legend = FALSE) +
+    scale_colour_manual(values = cols, guide = "none") +
+    scale_x_date(breaks = seq(fig_from, fig_to, by = "1 year"), date_labels = "%Y",
+                 expand = expansion(mult = c(0.01, 0.16))) +
+    y_scale +
+    coord_cartesian(clip = "off") +
+    labs(title = title, subtitle = subtitle, x = NULL, y = NULL) +
+    theme_thesis()
+}
+
+group_figures <- function(focal = "DEU") {
+  # Fig 4
+  p4 <- group_plot(group_series("ru_sup_flow_m", focal), focal,
+    title = "Russian share of gas supply by exposure group",
+    subtitle = "Quarterly mean of monthly shares (physical flows); groups = thirds of exposure 2017–2019",
+    y_scale = scale_y_continuous(labels = scales::percent, limits = c(0, 1),
+                                 expand = expansion(mult = c(0, 0.02))))
+
+  # Fig 5
+  p5 <- group_plot(group_series("ci_dev", focal), focal,
+    title = "Carbon intensity relative to the base period",
+    subtitle = "gCO2e/kWh, deviation from each country's 2017–2019 mean of the same calendar month; quarterly means",
+    y_scale = scale_y_continuous(expand = expansion(mult = 0.05)))
+
+  # Fig 6
+  chg <- panel |>
+    filter(main_sample) |>
+    group_by(iso_3_code, geo) |>
+    summarise(exposure = first(exposure_flow),
+              ci_base = mean(ci_gen[year %in% base_periods$main$years], na.rm = TRUE),
+              ci_2022 = mean(ci_gen[year == 2022], na.rm = TRUE),
+              n_base  = sum(year %in% base_periods$main$years & !is.na(ci_gen)),
+              .groups = "drop") |>
+    filter(n_base >= 12) |>
+    mutate(change = ci_2022 - ci_base, focal = iso_3_code == focal) |>
+    left_join(grp |> select(iso_3_code, group), by = "iso_3_code")
+  fit <- lm(change ~ exposure, data = chg)
+  r   <- cor(chg$exposure, chg$change)
+  p6 <- ggplot(chg, aes(exposure, change)) +
+    geom_hline(yintercept = 0, colour = th_col$ink3, linewidth = 0.3) +
+    geom_smooth(method = "lm", formula = y ~ x, se = TRUE, colour = th_col$ink3,
+                fill = th_col$shade, linewidth = 0.6, linetype = "dashed") +
+    geom_point(data = filter(chg, !focal), aes(colour = group), size = 2.3) +
+    geom_point(data = filter(chg, focal), colour = th_focal, size = 3.2) +
+    geom_text_repel(aes(label = iso_3_code, fontface = ifelse(focal, "bold", "plain")),
+                    size = 2.9, family = th_font, colour = th_col$ink2,
+                    min.segment.length = 0.2, segment.colour = "#bbbbbb",
+                    max.overlaps = 30, seed = 1) +
+    scale_colour_manual(values = th_group_cols, labels = grp_label) +
+    scale_x_continuous(expand = expansion(mult = c(0.02, 0.05))) +
+    labs(title = "Change in carbon intensity against exposure",
+         subtitle = sprintf(paste0("gCO2e/kWh, mean 2022 minus mean 2017–2019; dashed: linear fit ",
+                                   "(slope %.0f per unit of exposure, correlation %.2f, n = %d)"),
+                            coef(fit)[2], r, nrow(chg)),
+         x = "Exposure 2017–2019 (flows)", y = NULL) +
+    theme_thesis() + legend_inside(0.99, 0.99)
+
+  list(p4 = p4, p5 = p5, p6 = p6)
+}
+
+gf <- group_figures("DEU")
+cap_groups <- function(countries) str_wrap(paste0(
+  "Groups: thirds of the 35 main-sample countries by exposure (flows), 2017–2019; lines are unweighted means over the ",
+  length(countries), " countries observed in every quarter (", paste(countries, collapse = ", "),
+  "). Shaded: base period; dashed line: invasion. Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat."), 170)
+save_thesis(gf$p4 + labs(caption = cap_groups(attr(gf$p4$data, "countries"))),
+            "fig4_russian_share_groups", width = 8.5, height = 4.9)
+save_thesis(gf$p5 + labs(caption = cap_groups(attr(gf$p5$data, "countries"))),
+            "fig5_ci_deviation_groups", width = 8.5, height = 4.9)
+save_thesis(gf$p6 + labs(caption = "Countries with at least 12 months in 2017–2019. Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat."),
+            "fig6_ci_change_vs_exposure", width = 8, height = 5.6)
