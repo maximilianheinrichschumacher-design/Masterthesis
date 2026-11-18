@@ -41,7 +41,8 @@ th_col <- list(
 
 # Fuels: fixed order and colours in every figure (stack order = this order)
 fuel_cols <- c(Coal = "#4d4d4d", Gas = "#c8742c", Nuclear = "#a8487a",
-               Hydro = "#3b75af", `Wind & solar` = "#5c9e4a", Other = "#bdbdbd")
+               Hydro = "#3b75af", Wind = "#5c9e4a", Solar = "#e8c13a",
+               Other = "#a9a9a9")
 
 # Maps and other magnitudes / changes
 th_seq_blue  <- c("#e6eef7", "#c3d6ea", "#93b6d9", "#5f91c3", "#3b75af", "#24507f")  # exposure

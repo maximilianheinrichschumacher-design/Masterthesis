@@ -200,10 +200,10 @@ fuel_long <- function(d, by) {
     group_by(across(all_of(by))) |>
     summarise(Coal = sum(generation_t_wh_coal), Gas = sum(generation_t_wh_gas),
               Nuclear = sum(generation_t_wh_nuclear), Hydro = sum(generation_t_wh_hydro),
-              `Wind & solar` = sum(generation_t_wh_wind + generation_t_wh_solar),
+              Wind = sum(generation_t_wh_wind), Solar = sum(generation_t_wh_solar),
               total  = sum(generation_t_wh_total_generation),
               demand = sum(generation_t_wh_demand), .groups = "drop") |>
-    mutate(Other = pmax(total - Coal - Gas - Nuclear - Hydro - `Wind & solar`, 0)) |>
+    mutate(Other = pmax(total - Coal - Gas - Nuclear - Hydro - Wind - Solar, 0)) |>
     tidyr::pivot_longer(all_of(names(fuel_cols)), names_to = "fuel", values_to = "twh") |>
     mutate(fuel = factor(fuel, levels = names(fuel_cols)))
 }

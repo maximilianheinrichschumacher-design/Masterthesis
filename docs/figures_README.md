@@ -21,8 +21,9 @@ All thesis figures use one style, **"Journal"**, defined once in `code/theme_the
 | Gas | ochre `#c8742c` | `fuel_cols["Gas"]` |
 | Nuclear | raspberry `#a8487a` | `fuel_cols["Nuclear"]` |
 | Hydro | blue `#3b75af` | `fuel_cols["Hydro"]` |
-| Wind & solar | green `#5c9e4a` | `fuel_cols["Wind & solar"]` |
-| Other | light grey `#bdbdbd` | `fuel_cols["Other"]` |
+| Wind | green `#5c9e4a` | `fuel_cols["Wind"]` |
+| Solar | yellow `#e8c13a` | `fuel_cols["Solar"]` |
+| Other (bioenergy, other fossil, other renewables) | grey `#a9a9a9` | `fuel_cols["Other"]` |
 | Russian share from flows | blue `#3b75af` | `th_col$flows` |
 | Russian share from Eurostat | ochre `#c8742c` | `th_col$eurostat` |
 | Highlighted year (e.g. 2022) | blue `#3b75af` | `th_col$current` |
@@ -35,10 +36,10 @@ Maps use `th_seq_blue` (exposure), `th_seq_ochre` (levels such as carbon intensi
 The fuel colours and the flows/Eurostat pair passed the colour-blind and normal-vision checks of the dataviz validator (18 Nov 2026). **If you change or add a colour, check it again:**
 
 ```
-node <dataviz skill>/scripts/validate_palette.js "#4d4d4d,#c8742c,#a8487a,#3b75af,#5c9e4a,#bdbdbd" --mode light
+node <dataviz skill>/scripts/validate_palette.js "#4d4d4d,#c8742c,#a8487a,#3b75af,#5c9e4a,#e8c13a,#a9a9a9" --mode light
 ```
 
-Coal and Other are greys on purpose, so they "fail" the lightness and chroma checks. What must pass are **CVD separation** and **Normal-vision floor**. Never add a seventh fuel colour: merge it into "Other".
+Coal and Other are greys on purpose, so they "fail" the lightness and chroma checks. What must pass are **CVD separation** and **Normal-vision floor**. Seven fuel colours is the ceiling (wind and solar were split on 18 Nov 2026). Never add an eighth: merge it into "Other".
 
 ## Template for a new panel chart
 
