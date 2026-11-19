@@ -27,8 +27,9 @@
 #   - Russian share of supply (the exposé's definition of RU_i):
 #       sigma_c = s_c * (I_c - E_c) / (I_c - E_c + PROD_c),  0 if I_c <= E_c
 #   Gas entering from Russia or Belarus counts as Russian; Ukraine is a node
-#   (see russian_sources below). LNG, Norway, North Africa, Iran, Azerbaijan
-#   count as non-Russian (LNG origin is not in the data, see caveats).
+#   (see russian_sources below). Russian LNG is split off each country's LNG
+#   inflow with Eurostat's Russian share of LNG imports (section 2b). Other
+#   LNG, Norway, North Africa, Iran, Azerbaijan count as non-Russian.
 #   The same solver is used for any period: flows and production are summed
 #   over the period's months first, then the network is solved once.
 #
@@ -45,14 +46,17 @@
 #   No monthly Eurostat version: the monthly partner data are incomplete.
 #
 # Caveats:
-#   - Russian LNG (Yamal, from 2018) is counted as non-Russian.
+#   - Russian LNG uses annual Eurostat shares of LNG imports (declared
+#     origin), applied to every month of the year.
 #   - Storage is ignored: withdrawals are assumed to carry the import mix.
 #     In MONTHLY values this matters more: summer imports partly go into
 #     storage, and a country can be a net exporter in single months (share
 #     = 0 that month). Monthly values are descriptive; exposures use years
 #     or multi-month windows.
-#   - Imports mix completely within a country (no route-specific treatment
-#     of transit pipelines; decision 12 Nov 2026, Data Cleaning Log Step 9).
+#   - Imports mix completely within a country (decision 12 Nov 2026, Data
+#     Cleaning Log Step 9), except three corridors treated route-specifically
+#     since 19 Nov 2026 (Kaliningrad transit, TurkStream to Bulgaria, Kipi to
+#     Greece; section 2b, Step 13).
 #   - Missing IEA months (mainly from 2019: Russia -> Ukraine, Norway /
 #     Belgium / Germany -> Netherlands, Ukraine / Serbia -> Hungary) are
 #     filled with ENTSOG physical flows (01a_entsog_flows.R), otherwise
@@ -86,7 +90,7 @@ month_start <- as.Date("2010-01-01")  # first month of the monthly series (panel
 # Ukraine is NOT assumed Russian: it is modelled as a normal node. Its
 # exports then carry the mix of its imports (Russia plus reverse flows from
 # Slovakia, Hungary, Poland), which the data put at about 99% (2017-2019).
-russian_sources <- c("Russia", "Belarus")
+russian_sources <- c("Russia", "Belarus", "Russian LNG")   # Russian LNG: section 2b
 
 # GTF country names that are not standard for countrycode
 gtf_names <- c("Republic of Türkiye" = "TUR", "Slovak Republic" = "SVK",
@@ -188,6 +192,114 @@ flows_m <- gtf_long |>
 
 
 ################################################################################
+# 2b. Route-specific adjustments (decision 19 Nov 2026, Data Cleaning Log
+#     Step 13; replaces full mixing for three corridors and adds Russian LNG)
+################################################################################
+# route_adjust = FALSE reproduces the full-mixing version of 12 Nov 2026.
+#
+#   1. Kaliningrad transit: Belarus -> Lithuania (Kotlovka) and Lithuania ->
+#      Russia (Sakiai) carry the same ~2.4 bcm/year to Kaliningrad. The
+#      matching volume min(in, out) is removed from both flows, so the transit
+#      no longer enters Lithuania's supply (before: 74% Russian in 2017-2019
+#      vs 51% Eurostat; 51-62% in 2023 although LTU stopped Russian imports
+#      in April 2022).
+#   2. TurkStream (from Jan 2020): the European string lands in Turkiye
+#      (Kiyikoy) and continues to Bulgaria (Malkoclar/Strandzha 2). Its gas
+#      is Russian; with full mixing it got Turkiye's mix (Russia, Iran,
+#      Azerbaijan, LNG). Turkiye -> Bulgaria is relabelled Russia -> Bulgaria
+#      and the same volume is taken off Russia -> Turkiye.
+#   3. TANAP/TAP and ITGI (Kipi): Turkiye -> Greece carries Azerbaijani gas
+#      (Shah Deniz). Relabelled Azerbaijan -> Greece; the same volume is
+#      taken off Georgia -> Turkiye (the Shah Deniz entry).
+#   4. Russian LNG (Yamal LNG, from Dec 2017): GTF records LNG without origin.
+#      Each country's LNG inflow is split by the Russian share of its LNG
+#      imports (Eurostat nrg_ti_gas, siec G3200, partner RU / TOTAL, annual).
+#      Missing years are carried forward within a country; no data -> 0;
+#      before 2015 -> 0. GBR (no Eurostat data after 2019): 2020-2022 carry
+#      the 2019 value, 0 from 2023 (UK ban on Russian LNG imports).
+
+route_adjust <- TRUE
+
+to_iso3_gtf <- function(x) countrycode(x, "country.name", "iso3c",
+                                       custom_match = gtf_names, warn = FALSE)
+
+lng_ru <- get_eurostat_frozen("nrg_ti_gas",
+                              filters = list(siec = "G3200", partner = c("RU", "TOTAL"),
+                                             unit = "MIO_M3", time = 2015:2025),
+                              type = "code", time_format = "num") |>
+  select(geo, partner, time, values) |>
+  pivot_wider(names_from = partner, values_from = values) |>
+  transmute(iso3 = countrycode(geo, "eurostat", "iso3c", warn = FALSE),
+            year = time,
+            ru_lng_share = ifelse(TOTAL > 0, coalesce(RU, 0) / TOTAL, NA_real_)) |>
+  filter(!is.na(iso3))
+
+lng_ru_grid <- expand_grid(iso3 = unique(lng_ru$iso3),
+                           year = year(month_start):year(gtf_last_month)) |>
+  left_join(lng_ru, by = c("iso3", "year")) |>
+  group_by(iso3) |>
+  arrange(year, .by_group = TRUE) |>
+  mutate(ru_lng_share = ifelse(year < 2015, 0, ru_lng_share),
+         ru_lng_share = ifelse(iso3 == "GBR" & year >= 2023, 0, ru_lng_share)) |>
+  tidyr::fill(ru_lng_share, .direction = "down") |>
+  ungroup() |>
+  mutate(ru_lng_share = coalesce(ru_lng_share, 0))
+
+# Helpers on flows_m (one row per date x exit x entry)
+flow_of <- function(f, ex, en, from = month_start) {
+  f |> filter(exit == ex, entry == en, date >= from) |> select(date, amt = mcm)
+}
+reduce_flow <- function(f, ex, en, amt) {
+  f |>
+    left_join(amt, by = "date") |>
+    mutate(new = ifelse(exit == ex & entry == en & !is.na(amt), pmax(0, mcm - amt), mcm),
+           mcm_imputed = pmin(mcm_imputed, new),
+           mcm_entsog  = pmin(mcm_entsog, new),
+           mcm = new) |>
+    select(-new, -amt)
+}
+relabel_exit <- function(f, ex, en, new_exit, from = month_start) {
+  f |> mutate(exit = ifelse(exit == ex & entry == en & date >= from, new_exit, exit))
+}
+
+adjust_routes <- function(f) {
+  tur <- "Republic of Türkiye"
+  # 1. Kaliningrad
+  k <- inner_join(flow_of(f, "Belarus", "Lithuania"), flow_of(f, "Lithuania", "Russia"),
+                  by = "date") |>
+    transmute(date, amt = pmin(amt.x, amt.y))
+  f <- f |> reduce_flow("Belarus", "Lithuania", k) |> reduce_flow("Lithuania", "Russia", k)
+  # 2. TurkStream
+  ts_from <- as.Date("2020-01-01")
+  t <- flow_of(f, tur, "Bulgaria", ts_from)
+  f <- f |> reduce_flow("Russia", tur, t) |> relabel_exit(tur, "Bulgaria", "Russia", ts_from)
+  # 3. Kipi
+  g <- flow_of(f, tur, "Greece")
+  f <- f |> reduce_flow("Georgia", tur, g) |> relabel_exit(tur, "Greece", "Azerbaijan")
+  # 4. Russian LNG
+  lng <- f |> filter(exit == "Liquefied Natural Gas") |>
+    mutate(iso3 = to_iso3_gtf(entry)) |>
+    left_join(lng_ru_grid, by = c("iso3", "year")) |>
+    mutate(ru_lng_share = coalesce(ru_lng_share, 0))
+  lng_ru_rows <- lng |>
+    mutate(exit = "Russian LNG",
+           across(c(mcm, mcm_imputed, mcm_entsog), ~ .x * ru_lng_share),
+           n_gaps = 0L) |>
+    filter(mcm > 0)
+  lng_rest <- lng |>
+    mutate(across(c(mcm, mcm_imputed, mcm_entsog), ~ .x * (1 - ru_lng_share)))
+  bind_rows(f |> filter(exit != "Liquefied Natural Gas"),
+            lng_rest |> select(-iso3, -ru_lng_share),
+            lng_ru_rows |> select(-iso3, -ru_lng_share)) |>
+    group_by(date, year, exit, entry) |>
+    summarise(across(c(mcm, mcm_imputed, mcm_entsog, n_gaps), sum), .groups = "drop")
+}
+
+flows_m_mixing <- flows_m
+if (route_adjust) flows_m <- adjust_routes(flows_m)
+
+
+################################################################################
 # 3. Domestic production (Eurostat, million m3)
 ################################################################################
 
@@ -209,6 +321,29 @@ production_m <- get_eurostat_frozen("nrg_cb_gasm",
             date = time, prod_mcm = values) |>
   filter(!is.na(iso3), date >= month_start)
 
+# Empty monthly production values (rows exist, value missing) made the
+# supply share NA, e.g. LTU from May 2023, POL from Oct 2023, GBR from
+# Nov 2020, EE / LV / FI / PT / SE in single years (checked 19 Nov 2026):
+#   1. Non-producers (every reported value since 2015 is 0): missing -> 0
+#   2. Producers: same calendar month of the latest earlier year with a
+#      value (POL, GBR, SRB, ESP); prod_filled flags these months
+production_m <- production_m |>
+  complete(iso3, date = seq(month_start, max(date), by = "month")) |>
+  group_by(iso3) |>
+  mutate(non_producer = all(prod_mcm[date >= as.Date("2015-01-01")] == 0, na.rm = TRUE)) |>
+  group_by(iso3, m = month(date)) |>
+  arrange(date, .by_group = TRUE) |>
+  mutate(prod_filled = is.na(prod_mcm),
+         prod_mcm = case_when(!is.na(prod_mcm) ~ prod_mcm,
+                              non_producer     ~ 0,
+                              TRUE             ~ NA_real_)) |>
+  tidyr::fill(prod_mcm, .direction = "down") |>
+  ungroup() |>
+  mutate(prod_filled = prod_filled & !non_producer & !is.na(prod_mcm)) |>
+  select(iso3, date, prod_mcm, prod_filled)
+cat("Monthly production filled from earlier years (producers):\n")
+print(production_m |> filter(prod_filled) |> count(iso3))
+
 
 ################################################################################
 # 4. Network solver
@@ -221,7 +356,7 @@ production_m <- get_eurostat_frozen("nrg_cb_gasm",
 non_nodes <- c(russian_sources, "Liquefied Natural Gas", "Norway", "Algeria",
                "Isle Of Man", "Liechtenstein",                # tiny sinks
                "Libya", "Tunisia", "Morocco", "Iran, Islamic Republic",
-               "Georgia", "Albania", "Not Elsewhere Specified",
+               "Georgia", "Azerbaijan", "Albania", "Not Elsewhere Specified",
                "Syrian Arab Republic")
 nodes <- sort(setdiff(unique(flows_m$entry), non_nodes))
 
@@ -335,6 +470,40 @@ gas_origin_flows_monthly <- map_dfr(flow_months, \(d) {
   solve_months(d) |> mutate(date = d, .after = iso3)
 }) |>
   arrange(country, date)
+
+# Trailing 3-month window (months t-2 to t), solved once per window. Single
+# months with storage injection or net exports (AUT, SVK, BGR, MKD: share 0
+# in some winter months, then near 1) are smoothed while timing is kept.
+# Used for the realised loss of Russian gas (treatment intensity).
+gas_origin_flows_r3 <- map_dfr(flow_months[-(1:2)], \(d) {
+  solve_months(seq(d %m-% months(2), d, by = "month")) |>
+    transmute(iso3, date = d,
+              ru_share_supply_flow_r3  = ru_share_supply_flow,
+              ru_share_imports_flow_r3 = ru_share_imports_flow)
+})
+gas_origin_flows_monthly <- gas_origin_flows_monthly |>
+  left_join(gas_origin_flows_r3, by = c("iso3", "date"))
+
+# Effect of the route adjustments (2b): 2017-2019 and 2023, pooled flows
+route_check <- local({
+  pooled <- function(fm, yrs) {
+    f <- fm |> filter(year %in% yrs) |> group_by(exit, entry) |>
+      summarise(across(c(mcm, mcm_imputed, mcm_entsog, n_gaps), sum), .groups = "drop")
+    prod <- production_m |> filter(year(date) %in% yrs) |> group_by(iso3) |>
+      summarise(prod_mcm = if (n() == 12 * length(yrs)) sum(prod_mcm) else NA_real_,
+                .groups = "drop")
+    solve_network(f, prod, unique(production_m$iso3)) |> select(iso3, ru_share_supply_flow)
+  }
+  pooled(flows_m_mixing, 2017:2019) |> rename(mix_1719 = ru_share_supply_flow) |>
+    left_join(pooled(flows_m, 2017:2019) |> rename(adj_1719 = ru_share_supply_flow), by = "iso3") |>
+    left_join(pooled(flows_m_mixing, 2023) |> rename(mix_2023 = ru_share_supply_flow), by = "iso3") |>
+    left_join(pooled(flows_m, 2023) |> rename(adj_2023 = ru_share_supply_flow), by = "iso3") |>
+    filter(!is.na(iso3)) |>
+    mutate(diff_1719 = adj_1719 - mix_1719, diff_2023 = adj_2023 - mix_2023) |>
+    arrange(desc(abs(diff_1719) + abs(diff_2023)))
+})
+cat("\nRoute adjustments: Russian supply share, full mixing vs adjusted\n")
+print(route_check |> mutate(across(where(is.numeric), ~ round(.x, 3))), n = 25)
 
 # ---- 5.3 Exposure windows (00_setup.R) ---------------------------------------
 window_months <- map(exposure_windows,

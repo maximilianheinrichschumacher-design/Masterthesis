@@ -182,8 +182,11 @@ eurostat_panel <- eurostat_panel |>
   mutate(
     oil_share_ru_pct  = ifelse(oil_import_total  > 0,
                                oil_import_ru  / oil_import_total  * 100, NA),
-    coal_share_ru_pct = ifelse(coal_import_total > 0,
-                               coal_import_ru / coal_import_total * 100, NA)
+    # No coal imports at all (e.g. Malta) means no Russian coal: 0, not NA
+    # (19 Nov 2026; MLT dropped out of regressions with this control)
+    coal_share_ru_pct = case_when(coal_import_total > 0 ~ coal_import_ru / coal_import_total * 100,
+                                  coal_import_total == 0 ~ 0,
+                                  TRUE ~ NA_real_)
   )
 
 # ---- 1.8 Convert Eurostat country codes to ISO-3 -----------------------------
@@ -231,7 +234,11 @@ country_rows <- electricity_data |>
 # Note: "Total generation" is spelled with a lowercase g in Ember.
 sources <- c("Coal", "Gas", "Wind", "Solar", "Hydro", "Nuclear",
              "Fossil", "Renewables", "Total generation",
-             "Net imports", "Demand")
+             "Net imports", "Demand",
+             # added 19 Nov 2026: fuel detail for fossil-share outcomes.
+             # Hard coal + Lignite = Coal where Ember splits coal (28 of 36
+             # countries); elsewhere the split is missing (not set to 0)
+             "Hard coal", "Lignite", "Bioenergy", "Other fossil")
 
 # Individual, non-overlapping sources. Only used for summation checks and a
 # possible direct-combustion intensity, never for the panel itself.
@@ -266,15 +273,20 @@ electricity_wide <- country_rows |>
 # so a missing fuel is 0 in Ember's own accounting. Set to 0 wherever total
 # generation exists; gen_zero_filled counts the filled fuels per row.
 # Full list by country and fuel: Claude Doc "Panel-Check: Nullen und Exposure".
+# Hard coal and lignite are excluded: Ember splits coal only for some
+# countries, so a missing split is unknown, not 0. They are set to 0 only
+# where coal itself is 0 (after the fill below).
 fuel_cols <- names(electricity_wide)[
   str_detect(names(electricity_wide), "^(generation_t_wh|share_of_generation_percent)_") &
-    !str_detect(names(electricity_wide), "total_generation|demand")]
+    !str_detect(names(electricity_wide), "total_generation|demand|hard_coal|lignite")]
 
 electricity_wide <- electricity_wide |>
   mutate(gen_zero_filled = rowSums(across(all_of(fuel_cols[str_detect(fuel_cols, "^generation_t_wh_")]), is.na)) *
            !is.na(generation_t_wh_total_generation)) |>
   mutate(across(all_of(fuel_cols),
-                ~ ifelse(is.na(.x) & !is.na(generation_t_wh_total_generation), 0, .x)))
+                ~ ifelse(is.na(.x) & !is.na(generation_t_wh_total_generation), 0, .x))) |>
+  mutate(across(matches("_(hard_coal|lignite)$"),
+                ~ ifelse(is.na(.x) & generation_t_wh_coal == 0, 0, .x)))
 
 # ---- 3.2 Carbon intensity and total emissions --------------------------------
 # Taken from the "Total generation" row: intensity of the whole power mix.
@@ -419,14 +431,24 @@ ru_monthly <- readRDS(file.path(dir_processed, "gas_origin_flows_monthly.rds")) 
   transmute(iso_3_code = iso3, date,
             ru_sup_flow_m      = ru_share_supply_flow,
             ru_imp_flow_m      = ru_share_imports_flow,
+            ru_sup_flow_r3     = ru_share_supply_flow_r3,   # trailing 3 months
+            ru_imp_flow_r3     = ru_share_imports_flow_r3,
             ru_direct_mcm_m    = ru_direct_mcm,
             gas_import_mcm_m   = import_mcm,
             flow_entsog_share_m  = entsog_share,
             flow_imputed_share_m = imputed_share,
             flow_gaps_m        = n_gaps) |>
   filter(!is.na(iso_3_code)) |>
-  mutate(across(c(ru_sup_flow_m, ru_imp_flow_m),
+  mutate(across(c(ru_sup_flow_m, ru_imp_flow_m, ru_sup_flow_r3, ru_imp_flow_r3),
                 ~ ifelse(iso_3_code %in% flow_unreliable, NA, .x)))
+
+# Annual Eurostat supply share (2015-2025) as monthly fallback (19 Nov 2026)
+# for LVA and EST and for every country-month without a flow value (MLT,
+# NOR, BIH: not in the flow data). Every month of a year gets the annual
+# value, flagged ru_m_eurostat_filled. Timing within 2022 is therefore
+# coarse (LVA: 100% in 2021, 29% in 2022, 0 from 2023).
+ru_monthly_fallback <- readRDS(file.path(dir_processed, "gas_origin_eurostat_long.rds")) |>
+  select(iso_3_code = iso3, year, ru_sup_es_year = es_share_supply)
 
 
 ################################################################################
@@ -592,8 +614,15 @@ for (wv in window_vars_list) {
 }
 final_panel <- final_panel |>
   left_join(ru_monthly, by = c("iso_3_code", "date")) |>
-  mutate(across(c(ru_sup_flow_m, ru_imp_flow_m),
-                ~ ifelse(exp_zero_flag, 0, .x)))
+  left_join(ru_monthly_fallback, by = c("iso_3_code", "year")) |>
+  mutate(ru_m_eurostat_filled = !is.na(ru_sup_es_year) &
+           (iso_3_code %in% flow_unreliable | is.na(ru_sup_flow_m)),
+         across(c(ru_sup_flow_m, ru_sup_flow_r3),
+                ~ ifelse(ru_m_eurostat_filled | (is.na(.x) & !is.na(ru_sup_es_year)),
+                         ru_sup_es_year, .x)),
+         across(c(ru_sup_flow_m, ru_imp_flow_m, ru_sup_flow_r3, ru_imp_flow_r3),
+                ~ ifelse(exp_zero_flag, 0, .x))) |>
+  select(-ru_sup_es_year)
 
 final_panel <- final_panel |>
   mutate(
@@ -645,8 +674,10 @@ final_panel <- final_panel |>
     # mechanism outcomes
     starts_with("generation_t_wh_"), coal_share_fossil,
     starts_with("share_of_generation_percent_"), emissions_mt, gen_zero_filled,
-    # descriptive: monthly Russian gas shares (flows) and data-quality flags
-    ru_sup_flow_m, ru_imp_flow_m, ru_direct_mcm_m, gas_import_mcm_m,
+    # monthly Russian gas shares (flows; trailing 3-month window = basis of
+    # the realised loss), Eurostat fallback flag (LVA, EST) and quality flags
+    ru_sup_flow_m, ru_imp_flow_m, ru_sup_flow_r3, ru_imp_flow_r3,
+    ru_m_eurostat_filled, ru_direct_mcm_m, gas_import_mcm_m,
     flow_entsog_share_m, flow_imputed_share_m, flow_gaps_m,
     # robustness variables
     exposure_eurostat_imp_std, exposure_eurostat_imp, ru_imp_eurostat_pre,
@@ -776,8 +807,11 @@ stopifnot(
 )
 
 # 8.15 pipeline_ru against the flow data: direct imports from Russia or
-#      Belarus in 2017-2019. Expected mismatch: LVA (IEA records no direct
-#      Russian imports for Latvia; known gap, Data Cleaning Log).
+#      Belarus in 2017-2019. Expected mismatches: LVA (IEA records no direct
+#      Russian imports for Latvia; known gap, Data Cleaning Log), and since
+#      19 Nov 2026 the Russian-LNG importers without a pipeline (BEL, ESP,
+#      FRA, GBR, NLD, PRT, small ITA), because ru_direct now includes
+#      Russian LNG (01_gas_origin_flows.R, section 2b).
 final_panel |>
   filter(year %in% base_periods$main$years) |>
   group_by(iso_3_code, pipeline_ru) |>

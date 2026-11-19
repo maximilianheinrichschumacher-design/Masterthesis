@@ -13,3 +13,4 @@
 "nrg_ti_gas_ef2e1691_20261118.rds","nrg_ti_gas","list(siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2025)","2026-11-18",71810
 "nrg_te_gas_ec8115e1_20261118.rds","nrg_te_gas","list(siec = \"G3000\", unit = \"MIO_M3\", partner = \"TOTAL\", time = 2015:2025)","2026-11-18",430
 "nrg_cb_gas_67c04832_20261118.rds","nrg_cb_gas","list(nrg_bal = \"IPRD\", siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2025)","2026-11-18",473
+"nrg_ti_gas_cd554a5d_20261119.rds","nrg_ti_gas","list(siec = \"G3200\", partner = c(\"RU\", \"TOTAL\"), unit = \"MIO_M3\", time = 2015:2025)","2026-11-19",860

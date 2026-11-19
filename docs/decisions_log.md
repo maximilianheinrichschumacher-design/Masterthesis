@@ -92,3 +92,29 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
 - 18.11.2026 Österreich: Eurostat-Exposure übernimmt den Flusswert (82 %
   russisch statt 0 %), Flag ru_eurostat_filled; Importanteil NA.
   Korrelation Eurostat/Flüsse steigt von 0,96 auf 0,99.
+- 19.11.2026 Routen-spezifische Behandlung in 01_gas_origin_flows.R
+  (Abschnitt 2b, Schalter route_adjust; FALSE = volle Durchmischung wie am
+  12.11.): (1) Kaliningrad-Transit BLR -> LTU -> RUS aus LTU herausgerechnet
+  (LTU russisch 2017-19: 74 % -> 50 %, Eurostat 51 %; ab 04/2022 ~0);
+  (2) TurkStream ab 01/2020: TUR -> BGR als Russland -> BGR (BGR 2023:
+  40 % -> 87 % russisch, SRB 36 % -> 78 %, HUN 29 % -> 57 %); (3) Kipi
+  TUR -> GRC als Aserbaidschan -> GRC (GRC 2017-19: 58 % -> 52 %).
+  Weicht für diese drei Korridore von der Entscheidung vom 12.11. ab.
+- 19.11.2026 Russisches LNG: LNG-Zuflüsse je Land mit Eurostats russischem
+  Anteil an LNG-Importen (nrg_ti_gas, G3200, jährlich) aufgeteilt. GBR
+  2020-22 = Wert 2019, ab 2023 = 0. BEL, FRA, ESP importierten nach 2022
+  MEHR russisches LNG (BEL 28 % 2019 -> 46 % 2024 der LNG-Importe).
+- 19.11.2026 Fehlende Eurostat-Monatsproduktion: Nicht-Produzenten -> 0,
+  Produzenten -> gleicher Kalendermonat des letzten Jahres mit Wert
+  (POL ab 10/2023, GBR ab 11/2020). Damit Monatsanteile für LTU und POL
+  wieder vollständig.
+- 19.11.2026 Neue Monatsvariable ru_sup_flow_r3 (gleitendes 3-Monats-
+  Fenster) als Basis des realisierten Verlusts; glättet Speicher-/Netto-
+  export-Monate (BGR, GRC, MKD: 0 statt 3-4 Nullmonate). Fallback: Eurostat-
+  Jahreswert für LVA, EST und Länder ohne Flussdaten (MLT, NOR, BIH), Flag
+  ru_m_eurostat_filled.
+- 19.11.2026 coal_share_ru_pre = 0 bei null Kohleimporten (MLT war NA).
+  Ember zusätzlich: Hard coal, Lignite, Bioenergy, Other fossil (Steinkohle
+  + Braunkohle = Kohle in 29 Ländern; ohne Aufteilung NA, nicht 0).
+  Exposure-Rangkorrelation alt/neu 0,995; größte Änderung LTU 0,100 ->
+  0,067, GRC 0,220 -> 0,199. Panel 4.840 x 159.
