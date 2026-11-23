@@ -243,7 +243,9 @@ country_pages <- function(iso, from = as.Date("2015-01-01"),
   x_dates <- scale_x_date(breaks = seq(as.Date("2016-01-01"), to, by = "2 years"),
                           date_labels = "%Y", limits = c(from, to),
                           expand = expansion(mult = 0.01))
-  year_breaks <- as.character(seq(2015, 2024, 2))
+  # Every second year; every year for short series (e.g. XKX from 2022)
+  yrs_data <- sort(unique(d$year[!is.na(d$ci_gen)]))
+  year_breaks <- as.character(if (length(yrs_data) <= 5) yrs_data else seq(2015, 2024, 2))
 
   # ---- Page 1 ----------------------------------------------------------------
   pA <- ggplot(d, aes(date)) +
@@ -309,7 +311,11 @@ country_pages <- function(iso, from = as.Date("2015-01-01"),
     transmute(date, Coal = roll12(generation_t_wh_coal), Gas = roll12(generation_t_wh_gas)) |>
     tidyr::pivot_longer(-date, names_to = "fuel", values_to = "twh") |>
     filter(!is.na(twh))
-  cg_lab <- cg |> group_by(fuel) |> slice_max(date, n = 1) |> ungroup()
+  # Label only fuels that were generated (CHE, XKX: labels would overlap at 0)
+  cg_zero <- cg |> group_by(fuel) |> summarise(none = all(twh == 0)) |>
+    filter(none) |> pull(fuel)
+  cg_lab <- cg |> filter(!fuel %in% cg_zero) |>
+    group_by(fuel) |> slice_max(date, n = 1) |> ungroup()
   pE <- ggplot(cg, aes(date, twh, colour = fuel)) +
     layer_base_period() + layer_invasion() +
     geom_line(linewidth = 0.9) +
@@ -321,19 +327,25 @@ country_pages <- function(iso, from = as.Date("2015-01-01"),
     scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.08))) +
     coord_cartesian(clip = "off") +
     labs(title = "E  Coal and gas generation",
-         subtitle = "TWh per month, 12-month centred mean", x = NULL, y = NULL) +
+         subtitle = paste0("TWh per month, 12-month centred mean",
+                           if (length(cg_zero) > 0)
+                             paste0("; no ", tolower(paste(cg_zero, collapse = " or ")),
+                                    " generation")),
+         x = NULL, y = NULL) +
     theme_thesis()
 
   header <- sprintf("%s (%s)", info$geo, iso)
-  sub <- sprintf(paste0(
-    "Exposure %.3f (flows), %.3f (Eurostat); rank %d of %d  ·  ",
-    "gas share of generation 2017–19: %.0f%%  ·  ",
-    "Russian share of gas supply 2017–19: %.0f%% (flows), %.0f%% (Eurostat)"),
-    info$exposure_flow, coalesce(info$exposure_eurostat, NA_real_), info$rank, info$n,
-    100 * info$gas_share_gen_pre, 100 * info$ru_sup_flow_pre,
-    100 * info$ru_sup_eurostat_pre)
+  # Missing values print as "n/a" (CHE: no Eurostat; XKX: no pre-war data)
+  num <- function(x, digits) ifelse(is.na(x), "n/a", formatC(x, format = "f", digits = digits))
+  pct <- function(x) ifelse(is.na(x), "n/a", paste0(round(100 * x), "%"))
+  sub <- paste0(
+    "Exposure ", num(info$exposure_flow, 3), " (flows), ",
+    num(info$exposure_eurostat, 3), " (Eurostat); rank ", info$rank, " of ", info$n, "  ·  ",
+    "gas share of generation 2017–19: ", pct(info$gas_share_gen_pre), "  ·  ",
+    "Russian share of gas supply 2017–19: ", pct(info$ru_sup_flow_pre), " (flows), ",
+    pct(info$ru_sup_eurostat_pre), " (Eurostat)")
   if (iso %in% eurostat_from_flow)
-    sub <- paste0(sub, " (Eurostat value taken from flows)")
+    sub <- sub("\\(Eurostat\\)$", "(Eurostat = flows)", sub)
   page_annotation <- function(caption) plot_annotation(
     title = header, subtitle = sub, caption = caption,
     theme = theme_thesis() + theme(plot.title = element_text(size = 16, face = "bold"),
@@ -385,14 +397,25 @@ country_pages <- function(iso, from = as.Date("2015-01-01"),
   list(page1, page2)
 }
 
-# Template run; after approval: walk over all countries (commented loop below)
-for (iso in c("DEU", "AUT")) {
-  save_thesis_pages(country_pages(iso), iso, width = 11, height = 10.5, dir = dir_country)
+# All panel countries (23 Nov 2026): one PDF + PNG previews per country, and
+# all pages in one file for the appendix (alphabetical by ISO-3 code).
+# Countries with short series (XKX from 2022, BIH from 2019, HRV, LUX, TUR,
+# MKD, MLT, SRB) show gaps; a failing country is reported, not fatal.
+country_list <- sort(unique(panel$iso_3_code[panel$flow_sample]))
+all_pages <- list()
+for (iso in country_list) {
+  pages <- tryCatch(country_pages(iso), error = function(e) {
+    message("Country page failed for ", iso, ": ", conditionMessage(e)); NULL
+  })
+  if (is.null(pages)) next
+  save_thesis_pages(pages, iso, width = 11, height = 10.5, dir = dir_country)
+  all_pages <- c(all_pages, pages)
 }
-
-# for (iso in sort(unique(panel$iso_3_code[panel$flow_sample]))) {
-#   save_thesis_pages(country_pages(iso), iso, width = 11, height = 10.5, dir = dir_country)
-# }
+grDevices::cairo_pdf(file.path(dir_country, "all_countries.pdf"), width = 11,
+                     height = 10.5, onefile = TRUE, family = th_font)
+for (p in all_pages) print(p)
+grDevices::dev.off()
+cat("Country pages written:", length(all_pages) / 2, "of", length(country_list), "\n")
 
 
 ################################################################################
@@ -547,3 +570,113 @@ save_thesis(gf$p5 + labs(caption = cap_groups(attr(gf$p5$data, "countries"))),
             "fig5_ci_deviation_groups", width = 8.5, height = 4.9)
 save_thesis(gf$p6 + labs(caption = "Countries with at least 12 months in 2017–2019. Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat."),
             "fig6_ci_change_vs_exposure", width = 8, height = 5.6)
+
+
+################################################################################
+# 4. Cut off vs. kept supply among exposed countries (Fig 8)
+################################################################################
+# Exposure (E_i) is the assigned dose; how much Russian gas a country actually
+# lost differs a lot. Among countries with above-median exposure, split by
+# what happened after the invasion:
+#   Cut off      Russian share >= 30% in 2017-2019 and < 10% in 2023-2024 (flows)
+#   Kept supply  Russian share still >= 10% in 2023-2024 (CZE: near 0 in 2023,
+#                back to ~26% in 2024, so it counts as kept)
+# Excluded: LTU (flow series attributes Kaliningrad transit to Lithuania and
+# ends in April 2023; Lithuania stopped Russian imports in April 2022), and
+# countries without monthly flows (LVA). Rule-based, descriptive only:
+# the split is an outcome of the war, not a treatment assignment.
+#   Panel A  Russian share of gas supply per country, by status
+#   Panel B  carbon intensity deviation: cut off vs. kept vs. lowest exposure third
+
+status_tab <- panel |>
+  filter(main_sample) |>
+  group_by(iso_3_code, geo) |>
+  summarise(exposure = first(exposure_flow),
+            ru_base  = mean(ru_sup_flow_m[year %in% base_periods$main$years], na.rm = TRUE),
+            ru_post  = mean(ru_sup_flow_m[year %in% 2023:2024], na.rm = TRUE),
+            .groups = "drop") |>
+  filter(exposure > median(exposure), iso_3_code != "LTU", is.finite(ru_post)) |>
+  mutate(status = case_when(ru_base >= 0.30 & ru_post < 0.10 ~ "Cut off",
+                            ru_post >= 0.10                  ~ "Kept supply")) |>
+  filter(!is.na(status)) |>
+  arrange(status, desc(exposure))
+print(status_tab, n = Inf)
+
+status_cols <- c("Cut off" = th_focal, "Kept supply" = th_group_cols[["High"]],
+                 "Low exposure" = th_group_cols[["Low"]])
+
+# Panel A: quarterly Russian share per country (2017-2024, all available quarters)
+sa <- panel |>
+  filter(date >= fig_from, date <= fig_to) |>
+  inner_join(status_tab |> select(iso_3_code, status), by = "iso_3_code") |>
+  mutate(quarter = floor_date(date, "quarter")) |>
+  group_by(iso_3_code, status, quarter) |>
+  summarise(v = mean(ru_sup_flow_m, na.rm = TRUE), .groups = "drop") |>
+  mutate(v = ifelse(is.finite(v), v, NA_real_)) |>
+  # explicit NA for missing quarters, so lines break at gaps
+  tidyr::complete(tidyr::nesting(iso_3_code, status), quarter)
+sa_ends <- sa |> filter(!is.na(v)) |> group_by(iso_3_code) |>
+  slice_max(quarter, n = 1) |> ungroup()
+
+p8a <- ggplot(sa, aes(quarter, v, group = iso_3_code, colour = status)) +
+  layer_base_period() + layer_invasion() +
+  geom_line(linewidth = 0.6, alpha = 0.85) +
+  geom_line(data = filter(sa, iso_3_code == "DEU"), linewidth = 1.2) +
+  geom_text_repel(data = sa_ends, aes(label = iso_3_code), direction = "y", hjust = 0,
+                  nudge_x = 120, segment.colour = "#bbbbbb", segment.size = 0.25,
+                  box.padding = 0.15, min.segment.length = 0, max.overlaps = Inf,
+                  xlim = c(as.Date("2025-01-01"), NA),
+                  size = 2.8, family = th_font, show.legend = FALSE, seed = 1) +
+  facet_wrap(~status) +
+  scale_colour_manual(values = status_cols, guide = "none") +
+  scale_x_date(breaks = seq(fig_from, fig_to, by = "2 years"), date_labels = "%Y",
+               expand = expansion(mult = c(0.01, 0.16))) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1),
+                     expand = expansion(mult = c(0, 0.02))) +
+  coord_cartesian(clip = "off") +
+  labs(title = "A  Russian share of gas supply",
+       subtitle = "Quarterly mean of monthly shares (physical flows); bold: Germany; gaps = missing flow data",
+       x = NULL, y = NULL) +
+  theme_thesis()
+
+# Panel B: carbon intensity deviation, balanced sample as in Fig 5
+cq <- country_quarters("ci_dev")
+sb <- cq |>
+  left_join(status_tab |> select(iso_3_code, status), by = "iso_3_code") |>
+  mutate(series = case_when(!is.na(status) ~ status,
+                            group == "Low" ~ "Low exposure")) |>
+  filter(!is.na(series)) |>
+  group_by(series, quarter) |>
+  summarise(v = mean(v), n = n_distinct(iso_3_code),
+            members = paste(sort(unique(iso_3_code)), collapse = ", "), .groups = "drop")
+sb_members <- sb |> distinct(series, members)
+sb_ends <- sb |> group_by(series) |> slice_max(quarter, n = 1) |> ungroup() |>
+  mutate(lab = sprintf("%s (n = %d)", series, n))
+
+p8b <- ggplot(sb, aes(quarter, v, colour = series)) +
+  layer_base_period() + layer_invasion() +
+  geom_hline(yintercept = 0, colour = th_col$ink3, linewidth = 0.3) +
+  geom_line(linewidth = 1) +
+  geom_text_repel(data = sb_ends, aes(label = lab), direction = "y", hjust = 0,
+                  nudge_x = 60, segment.colour = NA, size = 3.1, family = th_font,
+                  show.legend = FALSE) +
+  scale_colour_manual(values = status_cols, guide = "none") +
+  scale_x_date(breaks = seq(fig_from, fig_to, by = "1 year"), date_labels = "%Y",
+               expand = expansion(mult = c(0.01, 0.17))) +
+  scale_y_continuous(expand = expansion(mult = 0.05)) +
+  coord_cartesian(clip = "off") +
+  labs(title = "B  Carbon intensity relative to the base period",
+       subtitle = "gCO2e/kWh, deviation from each country's 2017–2019 mean of the same calendar month; quarterly, unweighted means",
+       x = NULL, y = NULL) +
+  theme_thesis()
+
+cap8 <- str_wrap(paste0(
+  "Countries with above-median exposure (flows, 2017–2019). Cut off: Russian share at least 30% in 2017–2019 and below 10% in 2023–2024; ",
+  "kept supply: at least 10% in 2023–2024. LTU excluded (flow series counts Kaliningrad transit), LVA has no monthly flows. ",
+  "Panel B uses the balanced sample of Fig 5 (no countries with a short pre-period): ",
+  paste(sprintf("%s: %s", sb_members$series, sb_members$members), collapse = "; "),
+  ". Shaded: base period; dashed line: invasion. Sources: Ember, IEA Gas Trade Flows, ENTSOG."), 190)
+
+save_thesis((p8a / p8b) + plot_layout(heights = c(1, 1.1)) +
+              plot_annotation(caption = cap8, theme = theme_thesis()),
+            "fig8_cutoff_vs_kept", width = 9, height = 9)
