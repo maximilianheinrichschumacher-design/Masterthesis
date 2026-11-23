@@ -26,6 +26,15 @@
 #     In matrix form: s = (I - A)^-1 b.
 #   - Russian share of supply (the exposé's definition of RU_i):
 #       sigma_c = s_c * (I_c - E_c) / (I_c - E_c + PROD_c),  0 if I_c <= E_c
+#   - Storage (decision 23 Nov 2026, Data Cleaning Log Step 14): withdrawals
+#     W_c join imports in a pool of foreign gas F_c = I_c + W_c; exports
+#     leave from that pool (r_j = min(F_j, E_j) / E_j); production stays in
+#     the country. Injections take the mix of the gas left after exports, so
+#     they do not change the supply share:
+#       sigma_c = s^F_c * (F_c - E_c) / (F_c - E_c + PROD_c),  0 if F_c <= E_c
+#     Withdrawn gas carries the Russian share of the country's injections in
+#     the previous 12 months (section 5.1, solved month by month). Without
+#     storage this is exactly the formula above.
 #   Gas entering from Russia or Belarus counts as Russian; Ukraine is a node
 #   (see russian_sources below). Russian LNG is split off each country's LNG
 #   inflow with Eurostat's Russian share of LNG imports (section 2b). Other
@@ -48,11 +57,14 @@
 # Caveats:
 #   - Russian LNG uses annual Eurostat shares of LNG imports (declared
 #     origin), applied to every month of the year.
-#   - Storage is ignored: withdrawals are assumed to carry the import mix.
-#     In MONTHLY values this matters more: summer imports partly go into
-#     storage, and a country can be a net exporter in single months (share
-#     = 0 that month). Monthly values are descriptive; exposures use years
-#     or multi-month windows.
+#   - Storage (Eurostat nrg_cb_gasm STK_CHG_MG, positive = injection) is
+#     included since 23 Nov 2026. Before, winter months with withdrawals
+#     made AUT and SVK net exporters (share 0, e.g. Jan 2017) and their
+#     stored Russian gas reached neighbours as non-Russian. Storage data are
+#     missing for CHE, BIH, UKR outside 2020-2022, GBR after Oct 2020, SRB
+#     before 2017 and MDA before 2020: treated as no storage. Withdrawals
+#     without injections in the previous 12 months carry the country's
+#     current mix.
 #   - Imports mix completely within a country (decision 12 Nov 2026, Data
 #     Cleaning Log Step 9), except three corridors treated route-specifically
 #     since 19 Nov 2026 (Kaliningrad transit, TurkStream to Bulgaria, Kipi to
@@ -178,6 +190,38 @@ gtf_long <- gtf_long |>
                                 TRUE                ~ 0),
          imputed = source == "imputed",
          gap     = source == "zero" & had_flow_before)
+
+# ---- 2a. Trans-Balkan transit gaps at Isaccea (23 Nov 2026, Step 14) ------
+# Before TurkStream (Jan 2020) Russian gas for Bulgaria, Greece, North
+# Macedonia and Turkiye entered Romania at Isaccea (from Ukraine) and left at
+# Negru Voda (to Bulgaria), the two ends of the same transit line. The IEA
+# file records Isaccea as 0 (not N/A, so step 3 above does not fill it) in
+# single months (2017-07, 2017-10, 2018-05, 2018-06, 2019-11) while Negru
+# Voda carries 700-1,500 mcm. Romania's exports then counted as domestic
+# gas and the Russian share of BGR, GRC, MKD fell to 0 in those months.
+# Fill: Negru Voda x median ratio Isaccea / Negru Voda (months both > 100).
+tb <- inner_join(
+  gtf_long |> filter(point == "Isaccea", exit == "Ukraine", entry == "Romania") |>
+    select(date, isaccea = mcm_filled),
+  gtf_long |> filter(point == "Negru Voda", exit == "Romania", entry == "Bulgaria") |>
+    select(date, negru = mcm_filled),
+  by = "date") |>
+  filter(date < as.Date("2020-01-01"))
+tb_ratio <- with(tb |> filter(isaccea > 100, negru > 100), median(isaccea / negru))
+tb_fill  <- tb |> filter(negru > 100, isaccea < 0.1 * negru) |>
+  transmute(date, tb_fill = negru * tb_ratio)
+cat("\nIsaccea months filled from Negru Voda (ratio", round(tb_ratio, 3), "):\n")
+print(tb |> semi_join(tb_fill, by = "date"))
+
+gtf_long <- gtf_long |>
+  left_join(tb_fill, by = "date") |>
+  mutate(tb_hit     = point == "Isaccea" & exit == "Ukraine" & entry == "Romania" &
+                      !is.na(tb_fill),
+         mcm_filled = ifelse(tb_hit, tb_fill, mcm_filled),
+         source     = ifelse(tb_hit, "imputed", source),
+         imputed    = imputed | tb_hit,
+         gap        = gap & !tb_hit) |>
+  select(-tb_fill, -tb_hit)
 
 # Monthly flows per country pair (basis for all periods)
 flows_m <- gtf_long |>
@@ -344,6 +388,23 @@ production_m <- production_m |>
 cat("Monthly production filled from earlier years (producers):\n")
 print(production_m |> filter(prod_filled) |> count(iso3))
 
+# ---- 3b. Storage (Eurostat nrg_cb_gasm, million m3; 23 Nov 2026, Step 14) ---
+# STK_CHG_MG = stock change of main storage, positive = injection: checked
+# against IC_OBS = IPRD + IMP - EXP - STK_CHG_MG (AUT Jan 2017: 1,572 vs
+# 1,574 mcm). IC_OBS (observed inland consumption) is kept for check 8.7.
+# Missing values = no storage.
+storage_m <- get_eurostat_frozen("nrg_cb_gasm",
+                          filters = list(nrg_bal = c("STK_CHG_MG", "IC_OBS", "IMP",
+                                                     "EXP", "IPRD"),
+                                         siec = "G3000", unit = "MIO_M3"),
+                          type = "code", time_format = "date") |>
+  filter(nrg_bal %in% c("STK_CHG_MG", "IC_OBS")) |>
+  transmute(iso3 = countrycode(geo, "eurostat", "iso3c", warn = FALSE),
+            date = time, nrg_bal, values) |>
+  filter(!is.na(iso3), date >= month_start) |>
+  pivot_wider(names_from = nrg_bal, values_from = values) |>
+  transmute(iso3, date, stk_mcm = coalesce(STK_CHG_MG, 0), ic_obs_mcm = IC_OBS)
+
 
 ################################################################################
 # 4. Network solver
@@ -369,11 +430,19 @@ to_iso3 <- function(x) countrycode(x, "country.name", "iso3c",
 # prod_reporters: countries that report production to Eurostat. A reporter
 #       with a missing value gets NA as supply share (not 0 production);
 #       non-reporters (CHE, BIH, SRB, ...) are treated as producing 0.
-solve_network <- function(f, prod, prod_reporters) {
+# stor: storage over the period (iso3, wd_mcm, inj_mcm, pool_share), NULL =
+#       no storage. pool_share = Russian share of the withdrawn gas; NA =
+#       no injection history, the withdrawal then carries the country's own
+#       foreign-gas mix (solved jointly).
+solve_network <- function(f, prod, prod_reporters, stor = NULL) {
+  if (is.null(stor)) stor <- tibble(iso3 = character(), wd_mcm = numeric(),
+                                    inj_mcm = numeric(), pool_share = numeric())
   tab <- tibble(entry = nodes, iso3 = to_iso3(nodes)) |>
     left_join(prod, by = "iso3") |>
     mutate(prod_missing = is.na(prod_mcm) & iso3 %in% prod_reporters,
-           prod_mcm = coalesce(prod_mcm, 0))
+           prod_mcm = coalesce(prod_mcm, 0)) |>
+    left_join(stor |> select(iso3, wd_mcm, inj_mcm, pool_share), by = "iso3") |>
+    mutate(wd_mcm = coalesce(wd_mcm, 0), inj_mcm = coalesce(inj_mcm, 0))
 
   inflow <- f |> filter(entry %in% nodes) |> group_by(entry) |>
     summarise(import_mcm  = sum(mcm),
@@ -393,13 +462,22 @@ solve_network <- function(f, prod, prod_reporters) {
     mutate(across(c(import_mcm, ru_direct, imputed_mcm, entsog_mcm, n_gaps,
                     export_mcm),
                   ~ coalesce(.x, 0)),
-           # part of exports that is re-exported import gas
+           foreign_mcm = import_mcm + wd_mcm,    # imports + storage withdrawals
+           # part of exports that is foreign gas (injections do not draw
+           # foreign gas first: they take the mix of the gas left in the
+           # country, see ru_inj_mcm below)
            reexport_ratio = ifelse(export_mcm > 0,
-                                   pmin(import_mcm, export_mcm) / export_mcm, 0))
+                                   pmin(foreign_mcm, export_mcm) / export_mcm, 0),
+           # withdrawal without injection history carries the own mix; with
+           # no imports either, that mix is undefined -> non-Russian
+           own_mix = wd_mcm > 0 & is.na(pool_share) & import_mcm > 0,
+           pool_in = case_when(wd_mcm == 0 | own_mix ~ 0,
+                               TRUE ~ coalesce(pool_share, 0)))
 
   n   <- length(nodes)
   idx <- match(nodes, tab$entry)
-  I_c <- tab$import_mcm[idx]
+  F_c <- tab$foreign_mcm[idx]
+  W_c <- tab$wd_mcm[idx]
   r_j <- tab$reexport_ratio[idx]
 
   A <- matrix(0, n, n, dimnames = list(nodes, nodes))
@@ -408,32 +486,59 @@ solve_network <- function(f, prod, prod_reporters) {
     A[node_flows$entry[k], node_flows$exit[k]] <-
       A[node_flows$entry[k], node_flows$exit[k]] + node_flows$mcm[k]
   }
-  A  <- sweep(A, 2, r_j, `*`)          # only re-exported import gas carries s_j
-  ok <- I_c > 0
-  A[ok, ] <- A[ok, ] / I_c[ok]
-  b <- ifelse(ok, tab$ru_direct[idx] / I_c, 0)
-  s <- solve(diag(n) - A, b)
+  A  <- sweep(A, 2, r_j, `*`)          # only re-exported foreign gas carries s_j
+  diag(A) <- diag(A) + ifelse(tab$own_mix[idx], W_c, 0)
+  ok <- F_c > 0
+  A[ok, ] <- A[ok, ] / F_c[ok]
+  b <- ifelse(ok, (tab$ru_direct[idx] + tab$pool_in[idx] * W_c) / F_c, 0)
+  s <- solve(diag(n) - A, b)           # Russian share of the foreign-gas pool
 
   tab |>
-    mutate(s_imp      = s[match(entry, nodes)],
-           net_import = import_mcm - export_mcm,
-           ru_share_imports_flow = ifelse(import_mcm > 0, s_imp, NA),
+    mutate(s_for      = s[match(entry, nodes)],
+           pool_eff   = ifelse(own_mix, s_for, pool_in),
+           net_foreign = foreign_mcm - export_mcm,
+           # imports only: pool minus the Russian gas from storage
+           s_imp = ifelse(import_mcm > 0,
+                          pmax(0, s_for * foreign_mcm - pool_eff * wd_mcm) / import_mcm,
+                          NA_real_),
+           ru_share_imports_flow = pmin(1, s_imp),
            ru_share_supply_flow  = case_when(
-             import_mcm == 0 ~ NA_real_,
-             net_import <= 0 ~ 0,                       # net exporter
-             prod_missing    ~ NA_real_,                # production unknown
-             TRUE ~ s_imp * net_import / (net_import + prod_mcm)),
+             foreign_mcm == 0 ~ NA_real_,
+             net_foreign <= 0 ~ 0,                      # net exporter
+             prod_missing     ~ NA_real_,               # production unknown
+             TRUE ~ s_for * net_foreign / (net_foreign + prod_mcm)),
+           # injections carry the mix of the gas left after exports (foreign
+           # rest + production) = the supply mix; consumption keeps that mix
+           ru_inj_mcm = inj_mcm * case_when(
+             net_foreign <= 0 ~ 0,
+             TRUE ~ s_for * net_foreign / (net_foreign + prod_mcm)),
            imputed_share = ifelse(import_mcm > 0, imputed_mcm / import_mcm, NA),
            entsog_share  = ifelse(import_mcm > 0, entsog_mcm / import_mcm, NA)) |>
     transmute(country = entry, iso3,
               ru_share_imports_flow, ru_share_supply_flow,
               ru_direct_mcm = ru_direct, import_mcm, export_mcm, prod_mcm,
+              wd_mcm, inj_mcm, ru_inj_mcm, pool_share = ifelse(wd_mcm > 0, pool_eff, NA),
               imputed_share, entsog_share,
               n_gaps)   # incoming point-months without data set to 0
 }
 
+# Storage over a set of months: net stock change (withdrawal or injection)
+# and the Russian share of withdrawn gas = withdrawal-weighted monthly pool
+# shares (pool_m from section 5.1). Defined after 5.1 has run.
+stor_window <- function(dates) {
+  storage_m |> filter(date %in% dates) |>
+    group_by(iso3) |>
+    summarise(net = sum(stk_mcm), .groups = "drop") |>
+    left_join(pool_m |> filter(date %in% dates, wd_mcm > 0, !is.na(pool_share)) |>
+                group_by(iso3) |>
+                summarise(pool_share = sum(pool_share * wd_mcm) / sum(wd_mcm),
+                          .groups = "drop"),
+              by = "iso3") |>
+    transmute(iso3, wd_mcm = pmax(-net, 0), inj_mcm = pmax(net, 0), pool_share)
+}
+
 # Sum monthly flows and production over a set of months, then solve
-solve_months <- function(dates) {
+solve_months <- function(dates, stor = stor_window(dates)) {
   f <- flows_m |> filter(date %in% dates) |>
     group_by(exit, entry) |>
     summarise(mcm = sum(mcm), mcm_imputed = sum(mcm_imputed),
@@ -443,7 +548,7 @@ solve_months <- function(dates) {
     group_by(iso3) |>
     summarise(prod_mcm = if (n() == length(dates)) sum(prod_mcm) else NA_real_,
               .groups = "drop")
-  solve_network(f, prod, unique(production_m$iso3))
+  solve_network(f, prod, unique(production_m$iso3), stor)
 }
 
 
@@ -451,7 +556,35 @@ solve_months <- function(dates) {
 # 5. Shares per year, per month and per exposure window
 ################################################################################
 
-# ---- 5.1 Annual (exposure, main specification) --------------------------------
+# ---- 5.1 Monthly, solved in order (storage pools) ------------------------------
+# Month t: withdrawn gas carries the Russian share of the country's
+# injections in months t-12 to t-1 (injection-weighted). Winter withdrawals
+# thus carry the mix of the preceding summer (2022/23: gas injected in
+# summer 2022). Months are solved one after another.
+pool_months <- 12
+flow_months <- seq(month_start, gtf_last_month, by = "month")
+inj_hist <- tibble(iso3 = character(), date = as.Date(character()),
+                   inj_mcm = numeric(), ru_inj_mcm = numeric())
+res <- vector("list", length(flow_months))
+for (i in seq_along(flow_months)) {
+  d <- flow_months[i]
+  hist <- inj_hist |>
+    filter(date >= d %m-% months(pool_months), date < d) |>
+    group_by(iso3) |>
+    summarise(pool_share = sum(ru_inj_mcm) / sum(inj_mcm), .groups = "drop")
+  stor_d <- storage_m |> filter(date == d) |>
+    transmute(iso3, wd_mcm = pmax(-stk_mcm, 0), inj_mcm = pmax(stk_mcm, 0)) |>
+    left_join(hist, by = "iso3")
+  out <- solve_months(d, stor_d)
+  res[[i]] <- out |> mutate(date = d, .after = iso3)
+  inj_hist <- bind_rows(inj_hist,
+                        out |> filter(!is.na(iso3), inj_mcm > 0) |>
+                          transmute(iso3, date = d, inj_mcm, ru_inj_mcm))
+}
+gas_origin_flows_monthly <- bind_rows(res) |> arrange(country, date)
+pool_m <- gas_origin_flows_monthly |> select(iso3, date, wd_mcm, pool_share)
+
+# ---- 5.2 Annual (exposure, main specification) --------------------------------
 gas_origin_flows <- map_dfr(flow_years, \(y) {
   f <- flows_m |> filter(year == y) |>
     group_by(exit, entry) |>
@@ -459,22 +592,16 @@ gas_origin_flows <- map_dfr(flow_years, \(y) {
               mcm_entsog = sum(mcm_entsog), n_gaps = sum(n_gaps), .groups = "drop")
   # no reporters: missing annual production counts as 0, as before 12 Nov 2026
   solve_network(f, production |> filter(year == y) |> select(iso3, prod_mcm),
-                prod_reporters = character(0)) |>
+                prod_reporters = character(0),
+                stor = stor_window(seq(as.Date(paste0(y, "-01-01")), by = "month",
+                                       length.out = 12))) |>
     mutate(year = y, .after = iso3)
 }) |>
   arrange(country, year)
 
-# ---- 5.2 Monthly (descriptive series over the whole panel) -------------------
-flow_months <- seq(month_start, gtf_last_month, by = "month")
-gas_origin_flows_monthly <- map_dfr(flow_months, \(d) {
-  solve_months(d) |> mutate(date = d, .after = iso3)
-}) |>
-  arrange(country, date)
-
-# Trailing 3-month window (months t-2 to t), solved once per window. Single
-# months with storage injection or net exports (AUT, SVK, BGR, MKD: share 0
-# in some winter months, then near 1) are smoothed while timing is kept.
-# Used for the realised loss of Russian gas (treatment intensity).
+# Trailing 3-month window (months t-2 to t), solved once per window, with
+# the net storage change of the window. Smooths single months while timing
+# is kept. Used for the realised loss of Russian gas (treatment intensity).
 gas_origin_flows_r3 <- map_dfr(flow_months[-(1:2)], \(d) {
   solve_months(seq(d %m-% months(2), d, by = "month")) |>
     transmute(iso3, date = d,
@@ -492,7 +619,10 @@ route_check <- local({
     prod <- production_m |> filter(year(date) %in% yrs) |> group_by(iso3) |>
       summarise(prod_mcm = if (n() == 12 * length(yrs)) sum(prod_mcm) else NA_real_,
                 .groups = "drop")
-    solve_network(f, prod, unique(production_m$iso3)) |> select(iso3, ru_share_supply_flow)
+    months_yrs <- seq(as.Date(paste0(min(yrs), "-01-01")),
+                      as.Date(paste0(max(yrs), "-12-01")), by = "month")
+    solve_network(f, prod, unique(production_m$iso3), stor_window(months_yrs)) |>
+      select(iso3, ru_share_supply_flow)
   }
   pooled(flows_m_mixing, 2017:2019) |> rename(mix_1719 = ru_share_supply_flow) |>
     left_join(pooled(flows_m, 2017:2019) |> rename(adj_1719 = ru_share_supply_flow), by = "iso3") |>
@@ -672,6 +802,31 @@ gas_origin_flow_windows |>
 # 8.6 Months with a missing supply share (production not reported yet)
 gas_origin_flows_monthly |>
   filter(is.na(ru_share_supply_flow), !is.na(ru_share_imports_flow)) |>
+  count(iso3) |> print(n = Inf)
+
+
+# 8.7 Implied consumption (imports - exports + withdrawals - injections +
+#     production) vs Eurostat observed inland consumption IC_OBS, 2017-2019
+#     (ratio near 1 = flows and storage close the balance)
+cons_check <- gas_origin_flows_monthly |>
+  filter(year(date) %in% 2017:2019, !is.na(iso3)) |>
+  group_by(iso3) |>
+  summarise(implied = sum(import_mcm - export_mcm + wd_mcm - inj_mcm + prod_mcm),
+            .groups = "drop") |>
+  inner_join(storage_m |> filter(year(date) %in% 2017:2019) |>
+               group_by(iso3) |>
+               summarise(ic_obs = sum(ic_obs_mcm), .groups = "drop"),
+             by = "iso3") |>
+  mutate(ratio = round(implied / ic_obs, 2)) |>
+  arrange(abs(ratio - 1))
+cat("\nImplied vs observed consumption 2017-2019:\n")
+print(cons_check, n = Inf)
+
+# 8.8 Months with a zero supply share although the country has imports
+#     (before 2022: should be rare after the storage step)
+gas_origin_flows_monthly |>
+  filter(year(date) %in% 2015:2021, ru_share_supply_flow == 0,
+         ru_share_imports_flow > 0.05) |>
   count(iso3) |> print(n = Inf)
 
 

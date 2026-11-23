@@ -118,3 +118,27 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   + Braunkohle = Kohle in 29 Ländern; ohne Aufteilung NA, nicht 0).
   Exposure-Rangkorrelation alt/neu 0,995; größte Änderung LTU 0,100 ->
   0,067, GRC 0,220 -> 0,199. Panel 4.840 x 159.
+- 23.11.2026 Gasspeicher im Netzwerk (Data Cleaning Log Step 14): Eurostat
+  nrg_cb_gasm STK_CHG_MG (positiv = Einspeicherung; geprüft mit IC_OBS =
+  IPRD + IMP - EXP - STK_CHG_MG). Ausspeicherungen gehen mit den Importen
+  in einen Pool ausländischen Gases, Exporte kommen zuerst aus diesem Pool,
+  Einspeicherungen haben den Mix des im Land verbleibenden Gases.
+  Ausgespeichertes Gas trägt den russischen Anteil der Einspeicherungen der
+  letzten 12 Monate (Monate nacheinander gelöst). Vorher: AUT und SVK in
+  Wintermonaten Nettoexporteure -> Anteil 0 (je 12 Monate vor 2022), jetzt
+  0. Fehlende Speicherdaten (CHE, BIH, UKR außer 2020-22, GBR ab 11/2020)
+  = kein Speicher. Bilanz Importe - Exporte +/- Speicher + Produktion vs
+  IC_OBS 2017-19: für die meisten Länder +/- 6 %.
+- 23.11.2026 Isaccea (UKR -> ROU) im IEA-File 0 statt N/A in 2017-07,
+  2017-10, 2018-05, 2018-06, 2019-11, während Negru Voda (ROU -> BGR, selbe
+  Transitleitung) 700-1.500 mcm führt. Gefüllt mit Negru Voda x 1,046
+  (Median-Verhältnis). BGR, GRC, MKD in diesen Monaten nicht mehr 0.
+  Exposure: ROU 0,007 -> 0,027 (russischer Anteil 4 % -> 16 %, Eurostat
+  14 %), GRC 0,199 -> 0,206, MKD 0,142 -> 0,147, sonst < 0,002.
+- 23.11.2026 ERA5-Wetterdaten neu geladen (code/01b_era5_download.py,
+  sis-energy-global-reanalysis): Jan 2010 - Okt 2026 statt 2015-2024;
+  Wetter jetzt in allen 4.840 Panelzeilen (vorher 3.974). HDD, CDD, EDD,
+  IWP, SPV identisch mit den alten Dateien. Wind (WON) bewusst mit der
+  neuen Referenzturbine 6 MW / 135 m Nabenhöhe (alt: 2,5 MW / 100 m;
+  Niveau ca. +0,1, Korrelation 0,975), für die längere Zeitspanne. Alte
+  Dateien in "06. Era5/archive_2015_2024_turbine2p5MW".

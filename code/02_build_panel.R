@@ -308,6 +308,9 @@ monthly <- electricity_wide |>
 #   HDD / CDD / EDD: heating / cooling / energy degree days (°C)
 #   WON: onshore wind potential, SPV: solar PV potential
 #   IWP: capacity-weighted precipitation
+# Files: Jan 2010 - Oct 2026, downloaded 23 Nov 2026 with
+# code/01b_era5_download.py. WON is for a 6 MW turbine at 135 m hub height
+# (earlier files: 2.5 MW, 100 m; level about +0.1, correlation 0.975).
 
 era5_files <- list.files(path_era5,
                          pattern = "\\.csv$", full.names = TRUE)

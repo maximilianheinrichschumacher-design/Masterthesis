@@ -14,7 +14,7 @@ One row per dataset: what it is, where it comes from, when it was downloaded and
 | Gas imports / exports by partner | `nrg_ti_gas`, `nrg_te_gas` | Eurostat (API) | 18 Nov 2026 (frozen) | G3000; MIO_M3; 2015-2021 | Eurostat formula for the Russian supply share |
 | Monthly gas balance | `nrg_cb_gasm` | Eurostat (API) | 18 Nov 2026 (frozen) | IPRD; G3000; MIO_M3 | Monthly production for monthly / window flow shares |
 | Physical gas flows at border points (daily, kWh/d) | ENTSOG Transparency Platform API, `operationaldatas`, indicator Physical Flow | ENTSOG | 12 Nov 2026 (cached as CSV in `C:/Masterarbeit_Daten/02. Gas Imports/ENTSOG`) | 2021-01 - 2026-10; 20 point directions mapped in `code/01a_entsog_flows.R`; API serves only the last five years | Fills months where the IEA Gas Trade Flows are N/A |
-| Weather indicators | ERA5 T639 files (HDD, CDD, EDD, WON, SPV, IWP) | Copernicus C3S | TODO | Country level (ADM0), monthly | Weather controls |
+| Weather indicators | ERA5 energy indicators `sis-energy-global-reanalysis` (HDD, CDD, EDD, WON, SPV, IWP); download script `code/01b_era5_download.py` | Copernicus C3S | 23 Nov 2026 (Jan 2010 – Oct 2026; replaces the 2015–2024 files from Oct 2026, archived in `06. Era5/archive_2015_2024_turbine2p5MW`) | Country level (ADM0), monthly, version 1_00, technological_specification ic6hh135e: onshore wind for a 6 MW turbine at 135 m hub height (before: 2.5 MW, 100 m; other variables identical) | Weather controls |
 | Hand-coded indicators | `eu27`, `ets`, `iberia_cap`, `pipeline_ru`, `pipeline_ru_ukr` (country lists and dates in `code/00_setup.R`) | see below | 18 Nov 2026 | — | Robustness: EU-only / EU-ETS samples, no-Iberia sample, pipeline exposure |
 
 ### Sources for the hand-coded indicators
