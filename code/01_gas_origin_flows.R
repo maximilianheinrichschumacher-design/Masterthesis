@@ -519,7 +519,9 @@ solve_network <- function(f, prod, prod_reporters, stor = NULL) {
               ru_direct_mcm = ru_direct, import_mcm, export_mcm, prod_mcm,
               wd_mcm, inj_mcm, ru_inj_mcm, pool_share = ifelse(wd_mcm > 0, pool_eff, NA),
               imputed_share, entsog_share,
-              n_gaps)   # incoming point-months without data set to 0
+              n_gaps,   # incoming point-months without data set to 0
+              # Russian share of the gas this node exports (pipeline map)
+              ru_share_exports = s_for * reexport_ratio)
 }
 
 # Storage over a set of months: net stock change (withdrawal or injection)
@@ -583,6 +585,23 @@ for (i in seq_along(flow_months)) {
 }
 gas_origin_flows_monthly <- bind_rows(res) |> arrange(country, date)
 pool_m <- gas_origin_flows_monthly |> select(iso3, date, wd_mcm, pool_share)
+
+# Flows per country pair and month with their Russian content, for the
+# pipeline maps (03d_pipeline_flow_maps.R). Russian sources and Russian LNG carry
+# 1, other non-nodes (Norway, Algeria, other LNG, Azerbaijan, ...) 0, nodes
+# the Russian share of what they export in that month. After the route
+# adjustments (2b): TurkStream to BGR appears as Russia -> Bulgaria, Kipi as
+# Azerbaijan -> Greece.
+gas_pair_flows_monthly <- flows_m |>
+  filter(date %in% flow_months) |>
+  select(date, year, exit, entry, mcm, mcm_imputed) |>
+  left_join(gas_origin_flows_monthly |> select(exit = country, date, ru_share_exports),
+            by = c("exit", "date")) |>
+  mutate(ru_share = case_when(exit %in% c(russian_sources, "Russian LNG") ~ 1,
+                              !is.na(ru_share_exports) ~ ru_share_exports,
+                              TRUE ~ 0),
+         ru_mcm = mcm * ru_share) |>
+  select(-ru_share_exports)
 
 # ---- 5.2 Annual (exposure, main specification) --------------------------------
 gas_origin_flows <- map_dfr(flow_years, \(y) {
@@ -840,3 +859,4 @@ saveRDS(gas_origin_eurostat,         file.path(dir_processed, "gas_origin_eurost
 saveRDS(gas_origin_eurostat_long,    file.path(dir_processed, "gas_origin_eurostat_long.rds"))
 saveRDS(gas_origin_windows,          file.path(dir_processed, "gas_origin_windows.rds"))
 saveRDS(gas_origin_comparison,       file.path(dir_processed, "gas_origin_comparison.rds"))
+saveRDS(gas_pair_flows_monthly,      file.path(dir_processed, "gas_pair_flows_monthly.rds"))

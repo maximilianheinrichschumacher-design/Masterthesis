@@ -15,3 +15,4 @@
 "nrg_cb_gas_67c04832_20261118.rds","nrg_cb_gas","list(nrg_bal = \"IPRD\", siec = \"G3000\", unit = \"MIO_M3\", time = 2015:2025)","2026-11-18",473
 "nrg_ti_gas_cd554a5d_20261119.rds","nrg_ti_gas","list(siec = \"G3200\", partner = c(\"RU\", \"TOTAL\"), unit = \"MIO_M3\", time = 2015:2025)","2026-11-19",860
 "nrg_cb_gasm_43b7a92f_20261123.rds","nrg_cb_gasm","list(nrg_bal = c(\"STK_CHG_MG\", \"IC_OBS\", \"IMP\", \"EXP\", \"IPRD\"), siec = \"G3000\", unit = \"MIO_M3\")","2026-11-23",46330
+"nrg_bal_peh_712b8ec1_20261126.rds","nrg_bal_peh","list(nrg_bal = \"GEP\", unit = \"GWH\", siec = c(\"C0000X0350-0370\", \"O4000XBIO\", \"C0350-0370\", \"G3000\", \"N900H\", \"RA100\", \"RA300\", \"RA410\", \"RA420\", \"BIOE\", \"TOTAL\"), time = 2015:2024)","2026-11-26",4510

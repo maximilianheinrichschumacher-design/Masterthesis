@@ -142,3 +142,17 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   neuen Referenzturbine 6 MW / 135 m Nabenhöhe (alt: 2,5 MW / 100 m;
   Niveau ca. +0,1, Korrelation 0,975), für die längere Zeitspanne. Alte
   Dateien in "06. Era5/archive_2015_2024_turbine2p5MW".
+- 26.11.2026 Step 15 (Referee-Check): (1) main_sample = Flow-Exposure
+  vorhanden UND >= 12 Ember-Monate in der Basisperiode -> XKX raus (nur 2
+  Vorkriegsmonate, verschob den Mittelwert der Null-Gruppe 2022 von 302 auf
+  400), CHE rein (Flow-Exposure ist Hauptmaß). Neu: eurostat_sample (mit
+  Eurostat-Exposure, ohne CHE) und balanced_sample (vollständig 2017-2024,
+  ohne BIH, HRV, LUX, TUR). (2) Gas- und Kohleanteil an der Erzeugung vor
+  dem Krieg aus Eurostat nrg_bal_peh (GEP) statt Ember: Ember lässt
+  Brennstoffe weg (SRB Gas 0,01 vs. 0,67 TWh) und ordnet anders zu (GRC:
+  Inselöl als Gas, 38,5 % vs. 29,1 %). Ember nur noch Fallback (CHE,
+  gen_share_from_ember); alte Werte als *_ember und exposure_flow_embergas.
+  Folgen: LVA 0,343 -> 0,412, GRC 0,206 -> 0,156, ITA 0,214 -> 0,194,
+  SRB 0 -> 0,013; Korrelation alt/neu 0,979. Vergleich:
+  code/exploration/check_ember_vs_eurostat.R. Offen: CHE-Gasanteil ist in
+  Ember 0 (vermutlich fehlend), Quelle BFE prüfen.

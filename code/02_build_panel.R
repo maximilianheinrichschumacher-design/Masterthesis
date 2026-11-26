@@ -379,6 +379,39 @@ ember_annual <- monthly |>
   )
 
 
+# ---- 4.1 Annual generation by fuel from Eurostat (Step 15, 26 Nov 2026) ------
+# Gross electricity production (nrg_bal_peh, GEP, GWh). Used for the pre-war
+# gas and coal shares of generation (exposure factor G_i and the coal
+# control) instead of Ember: Ember leaves fuels out (Serbia's gas: 0.01 TWh
+# in Ember vs 0.67 TWh in Eurostat, 2019) and classifies some differently
+# (Greek island oil plants counted as gas: gas share 2017-19 38.5% in Ember
+# vs 29.1% in Eurostat). Comparison: code/exploration/check_ember_vs_eurostat.R.
+# Same query as the check script, so the same frozen file is read.
+#   gas  G3000; coal C0000X0350-0370 (solid fossil fuels excl. oil shale
+#   and peat, as Ember's coal); total TOTAL.
+# Not in Eurostat: CHE -> Ember shares, flagged gen_share_from_ember.
+peh_raw <- get_eurostat_frozen(
+  "nrg_bal_peh",
+  filters = list(nrg_bal = "GEP", unit = "GWH",
+                 siec = c("C0000X0350-0370", "O4000XBIO", "C0350-0370", "G3000", "N900H",
+                          "RA100", "RA300", "RA410", "RA420", "BIOE", "TOTAL"),
+                 time = 2015:2024),
+  type = "code", time_format = "num"
+)
+eurostat_gen_annual <- peh_raw |>
+  filter(siec %in% c("G3000", "C0000X0350-0370", "TOTAL")) |>
+  transmute(iso_3_code = countrycode(geo, "eurostat", "iso3c", warn = FALSE,
+                                     custom_match = c(XK = "XKX", UK = "GBR", EL = "GRC")),
+            year = time, siec, twh = values / 1000) |>
+  filter(!is.na(iso_3_code)) |>
+  pivot_wider(names_from = siec, values_from = twh) |>
+  transmute(iso_3_code, year,
+            es_gen_gas_twh   = G3000,
+            es_gen_coal_twh  = `C0000X0350-0370`,
+            es_gen_total_twh = TOTAL) |>
+  filter(!is.na(es_gen_total_twh), es_gen_total_twh > 0)
+
+
 ################################################################################
 # 5. Annual ingredients from Eurostat (country x year)
 ################################################################################
@@ -469,12 +502,33 @@ build_country_vars <- function(base_years, suffix = "") {
     filter(year %in% base_years) |>
     group_by(iso_3_code) |>
     summarise(
-      gas_share_gen_pre  = sum(gen_gas_twh)  / sum(gen_total_twh),
-      coal_share_gen_pre = sum(gen_coal_twh) / sum(gen_total_twh),
+      gas_share_gen_pre_ember  = sum(gen_gas_twh)  / sum(gen_total_twh),
+      coal_share_gen_pre_ember = sum(gen_coal_twh) / sum(gen_total_twh),
       ren_share_gen_pre  = sum(gen_ren_twh)  / sum(gen_total_twh),
       n_months_pre       = sum(n_months),   # should be 12 x number of years
       .groups = "drop"
     )
+
+  # Eurostat part of the generation shares (Step 15): main source for the
+  # gas and coal shares; requires all base years in Eurostat, otherwise
+  # Ember is used (CHE) and flagged gen_share_from_ember
+  eurostat_gen_part <- eurostat_gen_annual |>
+    filter(year %in% base_years) |>
+    group_by(iso_3_code) |>
+    filter(n() == length(base_years)) |>
+    summarise(
+      gas_share_gen_pre_es  = sum(es_gen_gas_twh,  na.rm = TRUE) / sum(es_gen_total_twh),
+      coal_share_gen_pre_es = sum(es_gen_coal_twh, na.rm = TRUE) / sum(es_gen_total_twh),
+      .groups = "drop"
+    )
+  ember_part <- ember_part |>
+    left_join(eurostat_gen_part, by = "iso_3_code") |>
+    mutate(
+      gen_share_from_ember = is.na(gas_share_gen_pre_es),
+      gas_share_gen_pre    = coalesce(gas_share_gen_pre_es,  gas_share_gen_pre_ember),
+      coal_share_gen_pre   = coalesce(coal_share_gen_pre_es, coal_share_gen_pre_ember)
+    ) |>
+    select(-gas_share_gen_pre_es, -coal_share_gen_pre_es)
   
   # Eurostat and flow part: mean of annual values over the base years
   eurostat_part <- eurostat_annual |>
@@ -490,8 +544,9 @@ build_country_vars <- function(base_years, suffix = "") {
     # mean() of only NAs returns NaN; convert to NA
     mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA, .x)))
 
-  # Standardise on the countries that have both main exposures, so that
-  # both indices are measured in SD of the same sample
+  # Standardise each index on the countries where it exists (Step 15: the
+  # flow exposure is the main measure and includes CHE; before, both were
+  # standardised on the countries with both exposures)
   std_on <- function(x, keep) (x - mean(x[keep])) / sd(x[keep])
 
   # Structural-zero countries are kept even without Ember base-period data
@@ -516,6 +571,8 @@ build_country_vars <- function(base_years, suffix = "") {
       exposure_eurostat     = ifelse(exp_zero_flag, 0, ru_sup_eurostat_pre * gas_share_gen_pre),
       exposure_flow         = ifelse(exp_zero_flag, 0, ru_sup_flow_pre     * gas_share_gen_pre),
       exposure_eurostat_imp = ifelse(exp_zero_flag, 0, ru_imp_eurostat_pre * gas_share_gen_pre),
+      # Robustness: flow exposure with Ember's gas share (pre-Step-15 measure)
+      exposure_flow_embergas = ifelse(exp_zero_flag, 0, ru_sup_flow_pre * gas_share_gen_pre_ember),
       both_exposures = !is.na(exposure_eurostat) & !is.na(exposure_flow),
       # Fewer pre-war months than the base period has (e.g. BIH, HRV, LUX,
       # TUR): kept, but flagged so the main regression can be run without them
@@ -523,8 +580,8 @@ build_country_vars <- function(base_years, suffix = "") {
     ) |>
     # Countries with at least one main exposure for this base period
     filter(!is.na(exposure_eurostat) | !is.na(exposure_flow)) |>
-    mutate(across(c(exposure_eurostat, exposure_flow, exposure_eurostat_imp),
-                  ~ std_on(.x, both_exposures & !is.na(.x)),
+    mutate(across(c(exposure_eurostat, exposure_flow, exposure_eurostat_imp, exposure_flow_embergas),
+                  ~ std_on(.x, !is.na(.x) & n_months_pre >= 12),
                   .names = "{.col}_std")) |>
     rename_with(~ paste0(.x, suffix), -iso_3_code)
 }
@@ -585,7 +642,8 @@ build_window_vars <- function(w, name) {
     select(iso_3_code, gas_share_gen_pre, ru_sup_flow_pre, ru_flow_filled,
            flow_entsog_share_pre, flow_gaps_pre, exposure_flow, short_pre) |>
     mutate(exposure_flow_std = {
-      keep <- iso_3_code %in% country_vars$iso_3_code[country_vars$both_exposures] &
+      keep <- iso_3_code %in% country_vars$iso_3_code[!is.na(country_vars$exposure_flow) &
+                                                       country_vars$n_months_pre >= 12] &
               !is.na(exposure_flow)
       (exposure_flow - mean(exposure_flow[keep])) / sd(exposure_flow[keep])
     }) |>
@@ -656,12 +714,39 @@ final_panel <- final_panel |>
     pipeline_ru     = as.integer(iso_3_code %in% pipeline_ru_countries),
     pipeline_ru_ukr = as.integer(iso_3_code %in% pipeline_ru_ukr_countries)
   ) |>
-  select(-ets_from, -ets_to) |>
-  rename(main_sample = both_exposures) |>
+  select(-ets_from, -ets_to)
+
+# ---- 7.2 Sample flags (Step 15, 26 Nov 2026) ---------------------------------
+# main_sample: flow exposure available (the main measure; includes CHE,
+#   which has no Eurostat origin data) AND at least 12 months of Ember data
+#   in the main base period. A country without pre-war data has no pre-trend and
+#   only enters after the invasion, which shifts group means (Kosovo: Ember
+#   starts Jan 2022, 2 pre-war months; lifted the zero-exposure mean from
+#   302 to 400 gCO2e/kWh in 2022). Drops XKX only.
+# balanced_sample: main_sample countries with ci_gen in every month of
+#   balanced_from - Dec 2024 (robustness: no entry or exit of countries).
+#   Drops the late starters BIH (2019), HRV (Dec 2018), LUX and TUR (2018).
+# eurostat_sample: main_sample countries that also have the Eurostat-based
+#   exposure (robustness comparisons between the two measures; no CHE).
+balanced_from <- as.Date("2017-01-01")
+balanced_countries <- final_panel |>
+  filter(date >= balanced_from, year <= max(main_period_years)) |>
+  group_by(iso_3_code) |>
+  summarise(complete = all(!is.na(ci_gen)) &
+              n() == length(seq(balanced_from, as.Date(paste0(max(main_period_years), "-12-01")), by = "month")),
+            .groups = "drop") |>
+  filter(complete) |>
+  pull(iso_3_code)
+
+final_panel <- final_panel |>
+  mutate(main_sample     = !is.na(exposure_flow) & n_months_pre >= 12,
+         eurostat_sample = main_sample & both_exposures,
+         balanced_sample = main_sample & iso_3_code %in% balanced_countries) |>
+  select(-both_exposures) |>
   relocate(
     # identifiers and sample flags
     geo, iso_3_code, date, year, month, main_period, main_sample,
-    flow_sample, short_pre,
+    balanced_sample, eurostat_sample, flow_sample, short_pre,
     # main dependent variable
     ci_gen,
     # treatment: exposure index from both data sources (main base period)
@@ -669,9 +754,10 @@ final_panel <- final_panel |>
     exposure_eurostat, exposure_flow,
     # exposure ingredients and flags
     ru_sup_eurostat_pre, ru_sup_flow_pre, gas_share_gen_pre,
+    gas_share_gen_pre_ember, gen_share_from_ember,
     ru_flow_filled, ru_eurostat_filled, exp_zero_flag,
     # pre-war controls (interacted with time in the regressions)
-    coal_share_gen_pre, ren_share_gen_pre, solid_cap_share_pre,
+    coal_share_gen_pre, coal_share_gen_pre_ember, ren_share_gen_pre, solid_cap_share_pre,
     # weather controls
     hdd, cdd, wind_pot, solar_pot, precip, precip_zero_fill,
     # mechanism outcomes
@@ -684,6 +770,7 @@ final_panel <- final_panel |>
     flow_entsog_share_m, flow_imputed_share_m, flow_gaps_m,
     # robustness variables
     exposure_eurostat_imp_std, exposure_eurostat_imp, ru_imp_eurostat_pre,
+    exposure_flow_embergas_std, exposure_flow_embergas,
     coal_cap_share_pre, oil_share_ru_pre, coal_share_ru_pre, edd,
     n_months_pre,
     # hand-coded policy indicators (robustness)
@@ -739,6 +826,21 @@ final_panel |>
   select(-iso_3_code) |>
   cor(use = "pairwise.complete.obs") |>
   round(2)
+
+# 8.17 Gas share of generation before the war: Eurostat (used) vs Ember.
+#      Expected large gaps: GRC (Ember counts oil as gas), LVA, ITA, MLT,
+#      LUX, SRB (gas missing in Ember). Only CHE from Ember.
+country_vars |>
+  transmute(iso_3_code, gen_share_from_ember,
+            eurostat_or_fallback = round(gas_share_gen_pre, 4),
+            ember = round(gas_share_gen_pre_ember, 4),
+            diff_pp = round(100 * (gas_share_gen_pre - gas_share_gen_pre_ember), 2),
+            exposure_flow = round(exposure_flow, 4),
+            exposure_flow_embergas = round(exposure_flow_embergas, 4)) |>
+  arrange(desc(abs(diff_pp))) |>
+  print(n = Inf)
+stopifnot(identical(sort(country_vars$iso_3_code[country_vars$gen_share_from_ember &
+                                                   country_vars$n_months_pre >= 12]), "CHE"))
 
 # 8.13 Sample: countries in the panel, in the main sample (both exposures),
 #      with a filled flow value, and the two exposures side by side
@@ -820,6 +922,21 @@ final_panel |>
   group_by(iso_3_code, pipeline_ru) |>
   summarise(ru_direct_mcm = sum(ru_direct_mcm_m, na.rm = TRUE), .groups = "drop") |>
   filter((pipeline_ru == 1) != (ru_direct_mcm > 0))
+
+
+# 8.16 Sample flags (Step 15): XKX is the only country dropped from
+#      main_sample by the pre-war data rule; CHE is in main_sample but not in
+#      eurostat_sample; balanced_sample drops BIH, HRV, LUX, TUR on top.
+sample_flags <- final_panel |>
+  distinct(iso_3_code, main_sample, eurostat_sample, balanced_sample, n_months_pre)
+print(sample_flags |> filter(!main_sample | !balanced_sample | !eurostat_sample), n = Inf)
+stopifnot(
+  !"XKX" %in% sample_flags$iso_3_code[sample_flags$main_sample],
+  "CHE" %in% sample_flags$iso_3_code[sample_flags$main_sample],
+  setequal(sample_flags$iso_3_code[sample_flags$main_sample & !sample_flags$eurostat_sample], "CHE"),
+  setequal(sample_flags$iso_3_code[sample_flags$main_sample & !sample_flags$balanced_sample],
+           c("BIH", "HRV", "LUX", "TUR"))
+)
 
 
 ################################################################################
