@@ -55,7 +55,7 @@ Bars are phases, diamonds are fixed dates; the dashed bar is the Christmas break
 
 - [ ] Week of 9 Nov: Ember outcomes incl. hydro and nuclear; Eurostat gas balance, capacities, Russian coal import shares
 - [ ] Week of 16 Nov: weather variables by country-month (likely the fiddliest step)
-- [ ] Week of 23 Nov: direct combustion emission factors; EU ETS and Iberian-cap indicators; merge, consistency checks, codebook
+- [ ] Week of 23 Nov: EU ETS and Iberian-cap indicators; merge, consistency checks, codebook (direct combustion emission factors dropped 26 Nov 2026)
 - [ ] Monday reading: Liebensteiner & Kimani (2026) in detail; Callaway, Goodman-Bacon & Sant'Anna on continuous-treatment DiD; Rambachan & Roth (2023)
 - [ ] Literature section as bullet points, starting from the exposé
 - [ ] Check-in by Nov 27, 2026: exposure distribution and final sample with Prof. Rausch
@@ -82,7 +82,6 @@ Bars are phases, diamonds are fixed dates; the dashed bar is the Christmas break
 ### Robustness and results · 25 Jan – 5 Feb
 
 - [ ] Leave-one-country-out, alternative exposure measures, alternative base years, extended and restricted samples
-- [ ] Lifecycle vs. direct combustion intensity
 - [ ] Write the results and mechanism sections as each analysis is done
 - [ ] Milestone Feb 5, 2027: code freeze, no new analyses after this
 
@@ -141,7 +140,8 @@ There is only one buffer week, so if you fall more than a week behind, cut scope
 
 If you need to cut, cut in this order:
 
-1. Direct combustion intensity
-2. Alternative exposure measures (pipeline dummy, oil, primary energy)
-3. Extended and restricted samples beyond leave-one-out
-4. Placebo dates (keep pre-trends and the parallel-trends sensitivity)
+1. Alternative exposure measures (pipeline dummy, oil, primary energy)
+2. Extended and restricted samples beyond leave-one-out
+3. Placebo dates (keep pre-trends and the parallel-trends sensitivity)
+
+Already cut (26 Nov 2026): direct combustion intensity and a consumption-based carbon intensity. Both are named as limitations only.

@@ -9,9 +9,9 @@
 # Input:  data/processed/gas_pair_flows_monthly.rds (01_gas_origin_flows.R)
 #         SciGRID_gas IGGIELGN v1.1.2 (CC-BY 4.0): faint background network,
 #           LNG terminals
-# Output: output/figures/pipelines/pipeflow_<year>.pdf/.png
+# Output: output/figures/pipelines/pipeflow_<year>.pdf
 #         output/figures/pipelines/pipeflow_all_years.pdf
-#         output/figures/pipelines/pipeflow_overview.pdf/.png
+#         output/figures/pipelines/pipeflow_overview.pdf
 #
 # Method:
 #   - Each pipeline is a chain of legs. A leg is one border crossing (one
@@ -45,8 +45,8 @@ library(rnaturalearth)
 library(patchwork)
 source("code/map_helpers.R")
 
-dir_pipes <- file.path(dir_figures, "pipelines")
-dir.create(dir_pipes, showWarnings = FALSE)
+dir_pipes <- fig_dir("pipelines")
+dir_checks <- file.path(dir_tables, "checks"); dir.create(dir_checks, showWarnings = FALSE)
 sg_dir <- file.path(raw_dir, "98. Gas Pipelines", "SciGRID_gas_IGGIELGN_v1.1.2", "data")
 
 map_years <- c(2019, 2021, 2022, 2023, 2024)
@@ -282,7 +282,7 @@ write.csv(geo_cache, geo_cache_path, row.names = FALSE)
 if (any(is.na(terminals$lon))) message("LNG terminals without location (left off the map): ",
                                        paste(terminals$terminal[is.na(terminals$lon)], collapse = ", "))
 print(count(terminals, loc_source))
-write.csv(terminals, file.path(dir_pipes, "lng_terminal_locations.csv"), row.names = FALSE)
+write.csv(terminals, file.path(dir_checks, "lng_terminal_locations.csv"), row.names = FALSE)
 
 lng_country <- pair_flows |>
   filter(from %in% c("LNG", "LNG_RU")) |>
@@ -425,10 +425,8 @@ for (yr in map_years) {
   save_thesis(p, sprintf("pipeflow_%d", yr), width = 10, height = 8, dir = dir_pipes)
   pages[[as.character(yr)]] <- p
 }
-grDevices::cairo_pdf(file.path(dir_pipes, "pipeflow_all_years.pdf"), width = 10, height = 8,
-                     onefile = TRUE, family = th_font)
-for (p in pages) print(p)
-grDevices::dev.off()
+# One PDF with all years; the page title (the year) is kept
+save_thesis_pages(pages, "pipeflow_all_years", width = 10, height = 8, dir = dir_pipes)
 
 legend_only <- cowplot::get_legend(pipeflow_map(2019) + theme(legend.position = "right") +
                                    guides(fill = guide_coloursteps(barheight = unit(30, "mm"), barwidth = unit(3, "mm"),

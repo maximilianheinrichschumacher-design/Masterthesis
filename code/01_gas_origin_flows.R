@@ -84,6 +84,7 @@
 #         data/processed/gas_origin_eurostat.rds       (Eurostat formula, annual)
 #         data/processed/gas_origin_windows.rds        (flows, per exposure window)
 #         data/processed/gas_origin_comparison.rds     (flows vs Eurostat)
+#         data/processed/gtf_point_sources.rds         (point x month, source of each value)
 ################################################################################
 
 source("code/00_setup.R")
@@ -218,10 +219,23 @@ gtf_long <- gtf_long |>
   mutate(tb_hit     = point == "Isaccea" & exit == "Ukraine" & entry == "Romania" &
                       !is.na(tb_fill),
          mcm_filled = ifelse(tb_hit, tb_fill, mcm_filled),
-         source     = ifelse(tb_hit, "imputed", source),
+         source     = ifelse(tb_hit, "isaccea", source),   # counts as imputed below
          imputed    = imputed | tb_hit,
          gap        = gap & !tb_hit) |>
   select(-tb_fill, -tb_hit)
+
+# Point x month table with the source of every value (3 Dec 2026), for the
+# data-coverage table in the thesis (03f_flow_coverage.R). Values before the
+# route adjustments of section 2b; nothing below depends on this file.
+#   source: "iea" reported, "entsog" ENTSOG fill, "imputed" same calendar
+#   month of the two previous years, "isaccea" Negru Voda x ratio, "zero"
+#   no value (gap = TRUE if the point carried gas before)
+saveRDS(gtf_long |>
+          filter(date >= month_start) |>
+          select(point, exit, entry, date, year, month, mcm_iea = mcm,
+                 entsog_gwh, mcm_filled, source, imputed, gap) |>
+          mutate(entsog_factor_median = fallback_factor, isaccea_ratio = tb_ratio),
+        file.path(dir_processed, "gtf_point_sources.rds"))
 
 # Monthly flows per country pair (basis for all periods)
 flows_m <- gtf_long |>

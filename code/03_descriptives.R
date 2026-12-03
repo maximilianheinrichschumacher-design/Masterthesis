@@ -6,9 +6,15 @@
 #
 # Input:  data/processed/final_panel.rds (02_build_panel.R)
 #         data/processed/gas_origin_eurostat_long.rds (01_gas_origin_flows.R)
-# Output: output/figures/map_*.pdf/.png             maps
-#         output/figures/country/<ISO3>.pdf          two pages per country
-#         output/figures/country/<ISO3>_p1/_p2.png   page previews
+# Output: output/figures/maps/map_*.pdf                     maps
+#         output/figures/country/<ISO3>.pdf                 two pages per country
+#         output/figures/country/all_countries.pdf          all pages (appendix)
+#         output/figures/descriptives/russian_share_groups.pdf   (was fig4)
+#         output/figures/descriptives/ci_deviation_groups.pdf    (was fig5)
+#         output/figures/descriptives/ci_change_vs_exposure.pdf  (was fig6)
+#         output/figures/descriptives/cutoff_vs_kept.pdf         (was fig8)
+# All PDFs without title, subtitle and caption (save_thesis); the text for
+# the LaTeX caption and notes is in the labs() calls below.
 #
 # Structure:
 #   0. Setup: data, map geometry
@@ -41,8 +47,9 @@ panel <- readRDS(file.path(dir_processed, "final_panel.rds"))
 # Annual Eurostat-based Russian share of gas supply, 2015-2024 (descriptive)
 eurostat_long <- readRDS(file.path(dir_processed, "gas_origin_eurostat_long.rds"))
 
-dir_country <- file.path(dir_figures, "country")
-dir.create(dir_country, showWarnings = FALSE)
+dir_country <- fig_dir("country")
+dir_maps    <- fig_dir("maps")
+dir_desc    <- fig_dir("descriptives")
 
 roll12 <- function(x) as.numeric(stats::filter(x, rep(1 / 12, 12), sides = 2))
 
@@ -83,7 +90,7 @@ map_exposure <- draw_map(
   legend_title = "Exposure",
   caption = "Sources: IEA Gas Trade Flows, ENTSOG, Eurostat, Ember. 0 = no Russian gas or no gas generation (CYP, MNE, XKX: no gas network)."
 )
-save_thesis(map_exposure, "map_exposure_flow", width = 7.5, height = 6.2)
+save_thesis(map_exposure, "map_exposure_flow", width = 7.5, height = 6.2, dir = dir_maps)
 
 # ---- 1.2 Carbon intensity before the war ---------------------------------------
 map_ci_pre <- draw_map(
@@ -96,7 +103,7 @@ map_ci_pre <- draw_map(
   legend_title = "gCO2e/kWh",
   caption = "Source: Ember monthly electricity data. Kosovo: no data before 2022."
 )
-save_thesis(map_ci_pre, "map_ci_pre", width = 7.5, height = 6.2)
+save_thesis(map_ci_pre, "map_ci_pre", width = 7.5, height = 6.2, dir = dir_maps)
 
 # ---- 1.3 Change in carbon intensity, 2019 -> 2022 -------------------------------
 map_ci_change <- draw_map(
@@ -110,7 +117,7 @@ map_ci_change <- draw_map(
   legend_title = "Change",
   caption = "Source: Ember monthly electricity data. Blue = cleaner, orange = dirtier. Countries without 12 months in 2019 not shown."
 )
-save_thesis(map_ci_change, "map_ci_change_2019_2022", width = 7.5, height = 6.2)
+save_thesis(map_ci_change, "map_ci_change_2019_2022", width = 7.5, height = 6.2, dir = dir_maps)
 
 
 ################################################################################
@@ -324,7 +331,7 @@ country_pages <- function(iso, from = as.Date("2015-01-01"),
   list(page1, page2)
 }
 
-# All panel countries (23 Nov 2026): one PDF + PNG previews per country, and
+# All panel countries (23 Nov 2026): one PDF per country, and
 # all pages in one file for the appendix (alphabetical by ISO-3 code).
 # Countries with short series (XKX from 2022, BIH from 2019, HRV, LUX, TUR,
 # MKD, MLT, SRB) show gaps; a failing country is reported, not fatal.
@@ -338,10 +345,7 @@ for (iso in country_list) {
   save_thesis_pages(pages, iso, width = 11, height = 10.5, dir = dir_country)
   all_pages <- c(all_pages, pages)
 }
-grDevices::cairo_pdf(file.path(dir_country, "all_countries.pdf"), width = 11,
-                     height = 10.5, onefile = TRUE, family = th_font)
-for (p in all_pages) print(p)
-grDevices::dev.off()
+save_thesis_pages(all_pages, "all_countries", width = 11, height = 10.5, dir = dir_country, notes = FALSE)
 cat("Country pages written:", length(all_pages) / 2, "of", length(country_list), "\n")
 
 
@@ -413,7 +417,7 @@ group_series <- function(var, focal) {
   out
 }
 
-group_plot <- function(s, focal, title, subtitle, y_scale) {
+group_plot <- function(s, focal, title, subtitle, y_scale, y_title = NULL) {
   cols <- c(th_group_cols, setNames(th_focal, focal))
   ends <- s |> group_by(series) |> slice_max(quarter, n = 1) |> ungroup() |>
     mutate(lab = ifelse(series == focal, grp$geo[grp$iso_3_code == focal],
@@ -432,7 +436,7 @@ group_plot <- function(s, focal, title, subtitle, y_scale) {
                  expand = expansion(mult = c(0.01, 0.16))) +
     y_scale +
     coord_cartesian(clip = "off") +
-    labs(title = title, subtitle = subtitle, x = NULL, y = NULL) +
+    labs(title = title, subtitle = subtitle, x = NULL, y = y_title) +
     theme_thesis()
 }
 
@@ -442,13 +446,15 @@ group_figures <- function(focal = "DEU") {
     title = "Russian share of gas supply by exposure group",
     subtitle = "Quarterly mean of monthly shares (physical flows); groups = thirds of exposure 2017–2019",
     y_scale = scale_y_continuous(labels = scales::percent, limits = c(0, 1),
-                                 expand = expansion(mult = c(0, 0.02))))
+                                 expand = expansion(mult = c(0, 0.02))),
+    y_title = "Russian share of gas supply")
 
   # Fig 5
   p5 <- group_plot(group_series("ci_dev", focal), focal,
     title = "Carbon intensity relative to the base period",
     subtitle = "gCO2e/kWh, deviation from each country's 2017–2019 mean of the same calendar month; quarterly means",
-    y_scale = scale_y_continuous(expand = expansion(mult = 0.05)))
+    y_scale = scale_y_continuous(expand = expansion(mult = 0.05)),
+    y_title = "Deviation from 2017–2019 (gCO2e/kWh)")
 
   # Fig 6
   chg <- panel |>
@@ -480,7 +486,7 @@ group_figures <- function(focal = "DEU") {
          subtitle = sprintf(paste0("gCO2e/kWh, mean 2022 minus mean 2017–2019; dashed: linear fit ",
                                    "(slope %.0f per unit of exposure, correlation %.2f, n = %d)"),
                             coef(fit)[2], r, nrow(chg)),
-         x = "Exposure 2017–2019 (flows)", y = NULL) +
+         x = "Exposure 2017–2019 (flows)", y = "Change in carbon intensity (gCO2e/kWh)") +
     theme_thesis() + legend_inside(0.99, 0.99)
 
   list(p4 = p4, p5 = p5, p6 = p6)
@@ -492,11 +498,11 @@ cap_groups <- function(countries) str_wrap(paste0(
   length(countries), " countries observed in every quarter (", paste(countries, collapse = ", "),
   "). Shaded: base period; dashed line: invasion. Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat."), 170)
 save_thesis(gf$p4 + labs(caption = cap_groups(attr(gf$p4$data, "countries"))),
-            "fig4_russian_share_groups", width = 8.5, height = 4.9)
+            "russian_share_groups", width = 8.5, height = 4.9, dir = dir_desc)
 save_thesis(gf$p5 + labs(caption = cap_groups(attr(gf$p5$data, "countries"))),
-            "fig5_ci_deviation_groups", width = 8.5, height = 4.9)
+            "ci_deviation_groups", width = 8.5, height = 4.9, dir = dir_desc)
 save_thesis(gf$p6 + labs(caption = "Countries with at least 12 months in 2017–2019. Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat."),
-            "fig6_ci_change_vs_exposure", width = 8, height = 5.6)
+            "ci_change_vs_exposure", width = 8, height = 5.6, dir = dir_desc)
 
 
 ################################################################################
@@ -561,9 +567,9 @@ p8a <- ggplot(sa, aes(quarter, v, group = iso_3_code, colour = status)) +
   scale_y_continuous(labels = scales::percent, limits = c(0, 1),
                      expand = expansion(mult = c(0, 0.02))) +
   coord_cartesian(clip = "off") +
-  labs(title = "A  Russian share of gas supply",
-       subtitle = "Quarterly mean of monthly shares (physical flows); bold: Germany; gaps = missing flow data",
-       x = NULL, y = NULL) +
+  # Notes for LaTeX: quarterly mean of monthly shares (physical flows);
+  # bold: Germany; gaps = missing flow data
+  labs(title = "A  Russian share of gas supply", x = NULL, y = NULL) +
   theme_thesis()
 
 # Panel B: carbon intensity deviation, balanced sample as in Fig 5
@@ -592,9 +598,10 @@ p8b <- ggplot(sb, aes(quarter, v, colour = series)) +
                expand = expansion(mult = c(0.01, 0.17))) +
   scale_y_continuous(expand = expansion(mult = 0.05)) +
   coord_cartesian(clip = "off") +
+  # Notes for LaTeX: deviation from each country's 2017-2019 mean of the same
+  # calendar month; quarterly, unweighted means
   labs(title = "B  Carbon intensity relative to the base period",
-       subtitle = "gCO2e/kWh, deviation from each country's 2017–2019 mean of the same calendar month; quarterly, unweighted means",
-       x = NULL, y = NULL) +
+       x = NULL, y = "gCO2e/kWh") +
   theme_thesis()
 
 cap8 <- str_wrap(paste0(
@@ -606,4 +613,4 @@ cap8 <- str_wrap(paste0(
 
 save_thesis((p8a / p8b) + plot_layout(heights = c(1, 1.1)) +
               plot_annotation(caption = cap8, theme = theme_thesis()),
-            "fig8_cutoff_vs_kept", width = 9, height = 9)
+            "cutoff_vs_kept", width = 9, height = 9, dir = dir_desc)

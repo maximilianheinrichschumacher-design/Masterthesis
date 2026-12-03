@@ -5,12 +5,14 @@
 #          (style: code/theme_thesis.R, map blocks: code/map_helpers.R)
 #
 # Input:  data/processed/final_panel.rds (02_build_panel.R)
-# Output: output/figures/map_ru_share_compare.pdf/.png   flows vs Eurostat
-#         output/figures/map_ru_share_diff.pdf/.png      flows minus Eurostat
-#         output/figures/map_exposure_compare.pdf/.png   flows vs Eurostat
-#         output/figures/map_exposure_diff.pdf/.png      flows minus Eurostat
-#         output/figures/map_gas_share_gen.pdf/.png      gas share of generation
-#         output/figures/map_ru_share_change.pdf/.png    2023 vs 2017-2019
+# Output: output/figures/maps/map_ru_share_compare.pdf   flows vs Eurostat
+#         output/figures/maps/map_ru_share_diff.pdf      flows minus Eurostat
+#         output/figures/maps/map_exposure_compare.pdf   flows vs Eurostat
+#         output/figures/maps/map_exposure_diff.pdf      flows minus Eurostat
+#         output/figures/maps/map_gas_share_gen.pdf      gas share of generation
+#         output/figures/maps/map_ru_share_change.pdf    2023 vs 2017-2019
+#         output/figures/maps/map_ru_share_by_year.pdf   Russian share, 2015-2024
+#         output/figures/maps/map_gas_share_gen_by_year.pdf  gas in generation, 2015-2024
 #
 # Exposure E_i = Russian share of gas supply x gas share of generation,
 # both 2017-2019. The two measures differ only in the Russian share
@@ -25,6 +27,7 @@ library(sf)
 library(rnaturalearth)
 library(patchwork)
 source("code/map_helpers.R")
+dir_maps <- fig_dir("maps")
 
 panel <- readRDS(file.path(dir_processed, "final_panel.rds"))
 
@@ -83,7 +86,7 @@ map_ru_compare <- pair(
   title = "Russian share of gas supply before the war, 2017–2019",
   subtitle = "Share of gas supply (imports − exports + storage + production) that is Russian",
   caption = wrap(paste("Grey: no gas network (CYP, MNE, XKX) or no data. AUT: Eurostat reports no origins, B shows the flow value.", src), 220))
-save_thesis(map_ru_compare, "map_ru_share_compare", width = 12, height = 6.2)
+save_thesis(map_ru_compare, "map_ru_share_compare", width = 12, height = 6.2, dir = dir_maps)
 
 map_ru_diff <- draw_map(
   "ru_diff_pp",
@@ -95,7 +98,7 @@ map_ru_diff <- draw_map(
   legend_title = "pp",
   caption = wrap(paste("Orange: flows find more Russian gas (transit traced through the whole network); blue: less.",
                   "AUT = 0 by construction.", src)))
-save_thesis(map_ru_diff, "map_ru_share_diff", width = 7.5, height = 6.2)
+save_thesis(map_ru_diff, "map_ru_share_diff", width = 7.5, height = 6.2, dir = dir_maps)
 
 
 ################################################################################
@@ -116,7 +119,7 @@ map_exp_compare <- pair(
   title = "Exposure to Russian gas in power generation, 2017–2019",
   subtitle = "Russian share of gas supply × gas share of generation",
   caption = paste("0 = no Russian gas or no gas generation. CHE: no Eurostat data.", src))
-save_thesis(map_exp_compare, "map_exposure_compare", width = 12, height = 6.2)
+save_thesis(map_exp_compare, "map_exposure_compare", width = 12, height = 6.2, dir = dir_maps)
 
 map_exp_diff <- draw_map(
   "exp_diff",
@@ -129,7 +132,7 @@ map_exp_diff <- draw_map(
   legend_title = "Difference",
   caption = wrap(paste("Differences come only from the Russian share; the gas share of generation is the same.",
                   "AUT = 0 by construction.", src)))
-save_thesis(map_exp_diff, "map_exposure_diff", width = 7.5, height = 6.2)
+save_thesis(map_exp_diff, "map_exposure_diff", width = 7.5, height = 6.2, dir = dir_maps)
 
 
 ################################################################################
@@ -144,8 +147,8 @@ map_gas_gen <- draw_map(
   title = "Gas in power generation before the war",
   subtitle = "Gas share of electricity generation, 2017–2019",
   legend_title = "Gas share",
-  caption = "Source: Ember monthly electricity data. Grey: no data for 2017–2019 (XKX).")
-save_thesis(map_gas_gen, "map_gas_share_gen", width = 7.5, height = 6.2)
+  caption = "Source: Eurostat nrg_bal_peh; Ember for CHE. Grey: no data for 2017–2019 (XKX).")
+save_thesis(map_gas_gen, "map_gas_share_gen", width = 7.5, height = 6.2, dir = dir_maps)
 
 
 ################################################################################
@@ -163,6 +166,130 @@ map_ru_change <- draw_map(
   legend_title = "pp",
   caption = wrap(paste("Smaller losses where Russian gas kept flowing: SVK (Ukraine transit until 2024), SRB, BGR (TurkStream).",
                   "ESP and PRT gained through Russian LNG. Grey: no gas network.", src)))
-save_thesis(map_ru_change, "map_ru_share_change", width = 7.5, height = 6.2)
+save_thesis(map_ru_change, "map_ru_share_change", width = 7.5, height = 6.2, dir = dir_maps)
+
+################################################################################
+# 5. Year by year, 2015-2024: Russian share of gas supply and gas share of
+#    generation (small multiples, one panel per year, one shared legend)
+################################################################################
+# Russian share per year: the monthly flow-based shares of the panel
+# (ru_sup_flow_m, incl. the Eurostat fallback for LVA, EST, MLT, NOR, BIH),
+# weighted by the gas that stays in the country that month
+# (imports + withdrawals - exports, floored at 0, + production; Step 4 of the
+# network solve). Months with more supply count more, as when flows are
+# summed before solving. The annual network solve (gas_origin_flows.rds) only
+# covers 2015-2021, so the weighted monthly version is used for all years to
+# keep the series consistent; check 5.1 compares the two where both exist.
+#
+# Gas share of generation per year: Eurostat nrg_bal_peh (GEP, same frozen
+# query as 02_build_panel.R), Ember where Eurostat has no value (CHE).
+
+map_years <- 2015:2024
+
+supply_w <- readRDS(file.path(dir_processed, "gas_origin_flows_monthly.rds")) |>
+  filter(!is.na(iso3)) |>
+  transmute(iso_3_code = iso3, date,
+            stays_mcm = pmax(import_mcm + wd_mcm - export_mcm, 0) + prod_mcm)
+
+ru_year <- panel |>
+  filter(year %in% map_years) |>
+  select(iso_3_code, date, year, ru = ru_sup_flow_m, exp_zero_flag) |>
+  left_join(supply_w, by = c("iso_3_code", "date")) |>
+  group_by(iso_3_code, year) |>
+  summarise(
+    no_gas = first(exp_zero_flag),
+    ru_year = if (all(is.na(ru))) NA_real_
+              else if (sum(stays_mcm[!is.na(ru)], na.rm = TRUE) > 0)
+                sum((ru * stays_mcm)[!is.na(ru)], na.rm = TRUE) /
+                  sum(stays_mcm[!is.na(ru)], na.rm = TRUE)
+              else mean(ru, na.rm = TRUE),          # no flow data: fallback countries
+    .groups = "drop") |>
+  mutate(ru_year = ifelse(no_gas, NA, ru_year))     # no gas network: grey
+
+# 5.1 Check: weighted monthly vs annual network solve, 2015-2021
+ru_check <- readRDS(file.path(dir_processed, "eurostat_annual.rds")) |>
+  select(iso_3_code, year, ru_annual = ru_sup_flow) |>
+  inner_join(ru_year, by = c("iso_3_code", "year")) |>
+  filter(!is.na(ru_annual), !is.na(ru_year))
+cat("\nRussian share, weighted monthly vs annual solve (2015-2021): correlation",
+    round(cor(ru_check$ru_annual, ru_check$ru_year), 3),
+    "| mean abs. difference", round(100 * mean(abs(ru_check$ru_annual - ru_check$ru_year)), 1), "pp\n")
+print(ru_check |> mutate(diff_pp = round(100 * (ru_year - ru_annual), 1)) |>
+        arrange(desc(abs(diff_pp))) |> head(8))
+
+gen_year <- get_eurostat_frozen(
+  "nrg_bal_peh",
+  filters = list(nrg_bal = "GEP", unit = "GWH",
+                 siec = c("C0000X0350-0370", "O4000XBIO", "C0350-0370", "G3000", "N900H",
+                          "RA100", "RA300", "RA410", "RA420", "BIOE", "TOTAL"),
+                 time = 2015:2024),
+  type = "code", time_format = "num") |>
+  filter(siec %in% c("G3000", "TOTAL")) |>
+  transmute(iso_3_code = countrycode::countrycode(geo, "eurostat", "iso3c", warn = FALSE,
+                                       custom_match = c(XK = "XKX", UK = "GBR", EL = "GRC")),
+            year = time, siec, gwh = values) |>
+  filter(!is.na(iso_3_code)) |>
+  tidyr::pivot_wider(names_from = siec, values_from = gwh) |>
+  filter(!is.na(TOTAL), TOTAL > 0) |>
+  transmute(iso_3_code, year, gas_es = coalesce(G3000, 0) / TOTAL) |>
+  full_join(readRDS(file.path(dir_processed, "ember_annual.rds")) |>
+              filter(n_months == 12, gen_total_twh > 0) |>
+              transmute(iso_3_code, year, gas_ember = gen_gas_twh / gen_total_twh),
+            by = c("iso_3_code", "year")) |>
+  filter(year %in% map_years, iso_3_code %in% unique(panel$iso_3_code)) |>
+  mutate(from_ember = is.na(gas_es) & !is.na(gas_ember),
+         gas_year   = coalesce(gas_es, gas_ember))
+cat("\nGas share of generation taken from Ember (no Eurostat value):\n")
+print(gen_year |> filter(from_ember) |> count(iso_3_code, name = "years"))
+
+# Small multiples: one map per year, shared classes and legend, no labels
+draw_map_years <- function(data, var, breaks, labels, pal, legend_title,
+                           title, subtitle, caption, ncol = 5) {
+  d <- tidyr::expand_grid(iso_3_code = unique(europe$iso_3_code), year = map_years) |>
+    left_join(data |> select(iso_3_code, year, value = all_of(var)),
+              by = c("iso_3_code", "year")) |>
+    mutate(cls = cut(value, breaks = breaks, labels = labels,
+                     include.lowest = TRUE, right = TRUE),
+           cls = factor(ifelse(is.na(cls), "No data", as.character(cls)),
+                        levels = c(labels, "No data")))
+  d <- europe |> inner_join(d, by = "iso_3_code", relationship = "one-to-many")
+  ggplot(d) +
+    geom_sf(aes(fill = cls), colour = "white", linewidth = 0.12) +
+    scale_fill_manual(values = setNames(c(pal, th_col$nodata), c(labels, "No data")),
+                      limits = c(labels, "No data"), drop = FALSE, name = legend_title) +
+    coord_sf(xlim = map_xlim, ylim = map_ylim, expand = FALSE, datum = NA) +
+    facet_wrap(~ year, ncol = ncol) +
+    labs(title = title, subtitle = subtitle, caption = caption) +
+    theme_thesis_map() +
+    theme(legend.position = "bottom",
+          legend.key.size = unit(0.38, "cm"),
+          strip.text = element_text(face = "bold", colour = th_col$ink, hjust = 0.5),
+          panel.spacing = unit(0.25, "lines")) +
+    guides(fill = guide_legend(nrow = 1, title.position = "left"))
+}
+
+map_ru_years <- draw_map_years(
+  ru_year, "ru_year", ru_breaks, ru_labels, th_seq_blue,
+  legend_title = "Russian share",
+  title = "Russian share of gas supply, 2015–2024",
+  subtitle = "Share of the gas that stays in the country (imports − exports ± storage + production) that is Russian",
+  caption = wrap(paste(
+    "Flow-based network solve per month, weighted by the gas that stays in the country.",
+    "LVA, EST, MLT, NOR, BIH: Eurostat formula (no reliable flow data). Grey: no gas network (CYP, MNE, XKX) or no data.",
+    src), 200))
+save_thesis(map_ru_years, "map_ru_share_by_year", width = 12, height = 6.0, dir = dir_maps)
+
+map_gas_years <- draw_map_years(
+  gen_year, "gas_year",
+  breaks = c(-Inf, 0.01, 0.10, 0.20, 0.30, 0.45, Inf),
+  labels = c("< 1%", "1 – 10%", "10 – 20%", "20 – 30%", "30 – 45%", "> 45%"),
+  pal = th_seq_ochre,
+  legend_title = "Gas share",
+  title = "Gas in power generation, 2015–2024",
+  subtitle = "Gas share of gross electricity generation",
+  caption = wrap(paste(
+    "Source: Eurostat nrg_bal_peh (gross electricity production by fuel); Ember monthly data where Eurostat has no value (CHE; GBR from 2020).",
+    "Grey: no data."), 200))
+save_thesis(map_gas_years, "map_gas_share_gen_by_year", width = 12, height = 6.0, dir = dir_maps)
 
 cat("Maps written.\n")

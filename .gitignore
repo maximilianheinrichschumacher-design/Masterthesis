@@ -28,3 +28,6 @@ desktop.ini
 
 # Literature PDFs (copyright, not shared)
 Literature/
+
+# Local clone of the Overleaf project (used by sync_overleaf.ps1)
+.overleaf/

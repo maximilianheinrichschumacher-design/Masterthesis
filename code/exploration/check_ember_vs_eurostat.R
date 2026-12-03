@@ -11,10 +11,10 @@
 #   With Ember, gas_share_gen_pre(SRB) = 0 and so exposure(SRB) = 0,
 #   although ~80% of Serbia's gas was Russian.
 #
-# Output: output/tables/ember_vs_eurostat_fuels.csv   all cells
-#         output/tables/ember_vs_eurostat_gaps.csv    cells where Ember is
+# Output: output/tables/checks/ember_vs_eurostat_fuels.csv   all cells
+#         output/tables/checks/ember_vs_eurostat_gaps.csv    cells where Ember is
 #                                                     (near) 0 but Eurostat not
-#         output/tables/ember_vs_eurostat_gas_share_pre.csv
+#         output/tables/checks/ember_vs_eurostat_gas_share_pre.csv
 #                                                     pre-war gas share (2017-19)
 #                                                     from both sources
 # Nothing in the panel is changed here; the decision how to treat the gaps
@@ -22,8 +22,8 @@
 ################################################################################
 
 source("code/00_setup.R")
-dir_tables <- "output/tables"
-dir.create(dir_tables, showWarnings = FALSE, recursive = TRUE)
+dir_checks <- file.path(dir_tables, "checks")
+dir.create(dir_checks, showWarnings = FALSE, recursive = TRUE)
 
 # Ember fuel -> Eurostat SIEC codes (gross electricity production, all plants)
 #   coal         C0000X0350-0370  solid fossil fuels excl. oil shale and peat
@@ -86,7 +86,7 @@ cmp <- ember_fuel |>
   mutate(es_share = eurostat_twh / es_total,
          ember_share = ember_twh / ember_total,
          diff_pp = 100 * (ember_share - es_share))
-write.csv(cmp, file.path(dir_tables, "ember_vs_eurostat_fuels.csv"), row.names = FALSE)
+write.csv(cmp, file.path(dir_checks, "ember_vs_eurostat_fuels.csv"), row.names = FALSE)
 
 # Gaps: Ember (near) 0 although Eurostat reports at least 0.5% of generation
 gaps <- cmp |>
@@ -94,7 +94,7 @@ gaps <- cmp |>
   arrange(iso_3_code, fuel, year) |>
   mutate(across(c(ember_twh, eurostat_twh), ~ round(.x, 3)),
          across(c(es_share, ember_share), ~ round(100 * .x, 2)))
-write.csv(gaps, file.path(dir_tables, "ember_vs_eurostat_gaps.csv"), row.names = FALSE)
+write.csv(gaps, file.path(dir_checks, "ember_vs_eurostat_gaps.csv"), row.names = FALSE)
 cat("\n== Ember (near) zero, Eurostat >= 0.5% of generation ==\n")
 print(as.data.frame(gaps |> select(iso_3_code, fuel, year, ember_twh, eurostat_twh, es_share_pct = es_share)), row.names = FALSE)
 
@@ -114,7 +114,7 @@ gas_pre <- cmp |>
             n_years = n(), .groups = "drop") |>
   mutate(diff_pp = round(100 * (ember - eurostat), 2), across(c(ember, eurostat), ~ round(.x, 4))) |>
   arrange(desc(abs(diff_pp)))
-write.csv(gas_pre, file.path(dir_tables, "ember_vs_eurostat_gas_share_pre.csv"), row.names = FALSE)
+write.csv(gas_pre, file.path(dir_checks, "ember_vs_eurostat_gas_share_pre.csv"), row.names = FALSE)
 cat("\n== Pre-war gas share of generation 2017-2019 ==\n")
 print(as.data.frame(gas_pre), row.names = FALSE)
 

@@ -113,22 +113,79 @@ layer_base_period <- function() annotate("rect", xmin = base_from, xmax = base_t
 layer_invasion    <- function() geom_vline(xintercept = event_date, colour = th_col$ink3,
                                            linewidth = 0.4, linetype = "dashed")
 
-# ---- Saving ----------------------------------------------------------------------
-# PDF via cairo (fonts embedded, use in LaTeX) + PNG for quick viewing
-save_thesis <- function(plot, name, width, height, dir = dir_figures) {
-  ggsave(file.path(dir, paste0(name, ".pdf")), plot, width = width, height = height,
-         device = cairo_pdf, bg = "white")
-  ggsave(file.path(dir, paste0(name, ".png")), plot, width = width, height = height,
-         dpi = 200, type = "cairo", bg = "white")
+# ---- Output folders ------------------------------------------------------------
+# output/figures/maps          choropleth maps (03_descriptives.R, 03b_maps.R)
+# output/figures/descriptives  time series and scatter plots
+# output/figures/pipelines     pipeline flow maps (03d_pipeline_flow_maps.R)
+# output/figures/country       country pages (appendix)
+fig_dir <- function(sub) {
+  d <- file.path(dir_figures, sub)
+  dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  d
 }
 
-# Several pages in one PDF (all pages share one size) + one PNG per page
-save_thesis_pages <- function(pages, name, width, height, dir = dir_figures) {
+# ---- Saving ----------------------------------------------------------------------
+# PDF only (cairo, fonts embedded), for Overleaf. The figure's own title,
+# subtitle and caption are dropped (strip_text = TRUE): they live in the LaTeX
+# caption and notes. Scripts still set them, so the code documents what each
+# figure shows. Panel labels inside multi-panel figures (e.g. "A  Flows",
+# facet strips with years) are kept, since the LaTeX notes refer to them.
+# Use strip_text = FALSE only for working figures that are not in the thesis.
+strip_figure_text <- function(plot, keep_title = FALSE) {
+  if (inherits(plot, "patchwork")) {
+    if (keep_title) plot + patchwork::plot_annotation(subtitle = NULL, caption = NULL)
+    else plot + patchwork::plot_annotation(title = NULL, subtitle = NULL, caption = NULL)
+  } else {
+    if (keep_title) plot + labs(subtitle = NULL, caption = NULL)
+    else plot + labs(title = NULL, subtitle = NULL, caption = NULL)
+  }
+}
+
+# The dropped text is not lost: it is written to NOTES.md in the figure's
+# folder (one section per figure, replaced on every run), as a draft for the
+# LaTeX caption and notes.
+figure_text <- function(plot) {
+  lab <- if (inherits(plot, "patchwork")) plot$patches$annotation else plot$labels
+  txt <- function(x) if (is.null(x) || inherits(x, "waiver")) NA_character_
+                     else gsub("\\s*\n\\s*", " ", paste(as.character(x), collapse = " "))
+  c(title = txt(lab$title), subtitle = txt(lab$subtitle), caption = txt(lab$caption))
+}
+
+write_figure_notes <- function(plot, name, dir) {
+  f <- file.path(dir, "NOTES.md")
+  head <- "# Figure notes\n\nTitle, subtitle and caption removed from each PDF (draft text for the LaTeX caption and notes). Written by save_thesis(); do not edit by hand.\n"
+  secs <- list()
+  if (file.exists(f)) {
+    lines <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    starts <- grep("^## ", lines)
+    for (k in seq_along(starts)) {
+      end <- if (k < length(starts)) starts[k + 1] - 1 else length(lines)
+      secs[[sub("^## ", "", lines[starts[k]])]] <- lines[(starts[k] + 1):end]
+    }
+  }
+  t <- figure_text(plot)
+  t <- t[!is.na(t) & nzchar(t)]
+  secs[[paste0(name, ".pdf")]] <- c("", if (length(t)) paste0("- **", names(t), ":** ", t)
+                                        else "- (no text)", "")
+  secs <- secs[order(names(secs))]
+  out <- c(head, unlist(lapply(names(secs), function(n) c(paste("##", n), secs[[n]]))))
+  writeLines(enc2utf8(out), f, useBytes = TRUE)
+}
+
+save_thesis <- function(plot, name, width, height, dir = dir_figures, strip_text = TRUE) {
+  write_figure_notes(plot, name, dir)
+  if (strip_text) plot <- strip_figure_text(plot)
+  ggsave(file.path(dir, paste0(name, ".pdf")), plot, width = width, height = height,
+         device = cairo_pdf, bg = "white")
+}
+
+# Several pages in one PDF (all pages share one size). keep_title keeps the
+# page title (e.g. the country name on country pages) and drops the rest.
+save_thesis_pages <- function(pages, name, width, height, dir = dir_figures,
+                              strip_text = TRUE, keep_title = TRUE, notes = TRUE) {
+  if (notes) write_figure_notes(pages[[1]], name, dir)   # text of the first page
   grDevices::cairo_pdf(file.path(dir, paste0(name, ".pdf")), width = width,
                        height = height, onefile = TRUE, family = th_font)
-  for (p in pages) print(p)
+  for (p in pages) print(if (strip_text) strip_figure_text(p, keep_title) else p)
   grDevices::dev.off()
-  for (i in seq_along(pages))
-    ggsave(file.path(dir, sprintf("%s_p%d.png", name, i)), pages[[i]],
-           width = width, height = height, dpi = 170, type = "cairo", bg = "white")
 }

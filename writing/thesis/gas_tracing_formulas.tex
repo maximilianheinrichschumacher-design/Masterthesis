@@ -1,0 +1,116 @@
+% Formulas of the flow-based Russian supply share (Tracing Russian Gas page)
+% Needs: \usepackage{amsmath}
+% Notation: c, j, k = countries (nodes); j and k also run over sources outside
+% the network (Russia, Belarus, Russian LNG, Norway, Algeria, other LNG, ...).
+% All quantities in mcm, summed over the period.
+
+% ---------------------------------------------------------------------------
+% Exposure
+\begin{equation}
+  E_i = RU_i \times G_i
+  \label{eq:exposure}
+\end{equation}
+
+% ---------------------------------------------------------------------------
+% Step 0: data preparation
+% Russian LNG: annual Eurostat share rho applied to monthly IEA LNG inflows
+\begin{equation}
+  F_{\mathrm{RU\text{-}LNG} \to c,t} = \rho_{c,y} \cdot \mathrm{LNG}_{c,t},
+  \qquad
+  F_{\mathrm{other\ LNG} \to c,t} = (1 - \rho_{c,y}) \cdot \mathrm{LNG}_{c,t}
+  \label{eq:lng}
+\end{equation}
+
+% Kaliningrad transit removed from both legs
+\begin{equation}
+  K_t = \min\left(F_{\mathrm{BLR} \to \mathrm{LTU},t},\; F_{\mathrm{LTU} \to \mathrm{RUS},t}\right)
+  \label{eq:kaliningrad}
+\end{equation}
+
+% ---------------------------------------------------------------------------
+% Step 1: imports, exports, foreign-gas pool, re-export ratio
+\begin{align}
+  M_c    &= \sum_{j} F_{j \to c} \\
+  X_c    &= \sum_{k} F_{c \to k} \\
+  \Phi_c &= M_c + W_c \label{eq:pool}
+\end{align}
+
+\begin{equation}
+  r_c = \frac{\min(\Phi_c,\, X_c)}{X_c}, \qquad r_c = 0 \text{ if } X_c = 0
+  \label{eq:reexport}
+\end{equation}
+
+% ---------------------------------------------------------------------------
+% Step 2: Russian-content balance (one equation per country)
+\begin{equation}
+  \Phi_c \, s_c = F_{\mathrm{RU} \to c} + \pi_c \, W_c + \sum_{j} F_{j \to c} \, r_j \, s_j
+  \label{eq:balance}
+\end{equation}
+
+% ---------------------------------------------------------------------------
+% Step 3: matrix form and solution
+\begin{equation}
+  A_{cj} = \frac{F_{j \to c} \, r_j}{\Phi_c},
+  \qquad
+  b_c = \frac{F_{\mathrm{RU} \to c} + \pi_c \, W_c}{\Phi_c}
+  \label{eq:Ab}
+\end{equation}
+
+\begin{equation}
+  \mathbf{s} = \mathbf{A}\mathbf{s} + \mathbf{b}
+  \quad \Longrightarrow \quad
+  \mathbf{s} = (\mathbf{I} - \mathbf{A})^{-1} \mathbf{b}
+  \label{eq:solve}
+\end{equation}
+
+% Leontief series: each power of A is one more transit step
+\begin{equation}
+  (\mathbf{I} - \mathbf{A})^{-1} \mathbf{b}
+  = \underbrace{\mathbf{b}}_{\text{direct}}
+  + \underbrace{\mathbf{A}\mathbf{b}}_{\text{1 step}}
+  + \underbrace{\mathbf{A}^2\mathbf{b}}_{\text{2 steps}}
+  + \underbrace{\mathbf{A}^3\mathbf{b}}_{\text{3 steps}}
+  + \dots
+  \label{eq:series}
+\end{equation}
+
+% ---------------------------------------------------------------------------
+% Step 4: Russian share of supply (enters the exposure)
+\begin{equation}
+  RU_c =
+  \begin{cases}
+    s_c \cdot \dfrac{\Phi_c - X_c}{\Phi_c - X_c + P_c} & \text{if } \Phi_c > X_c \\[1ex]
+    0 & \text{otherwise (net exporter)}
+  \end{cases}
+  \label{eq:supply}
+\end{equation}
+
+% Russian share of imports only (descriptive)
+\begin{equation}
+  s^{M}_c = \frac{s_c \, \Phi_c - \pi_c \, W_c}{M_c}
+  \label{eq:importshare}
+\end{equation}
+
+% Eurostat formula for comparison (Eurostat 2022, p. 2)
+\begin{equation}
+  \mathit{num}_c = M_{\mathrm{RU},c} + \sum_{j} M_{j,c} \cdot \frac{M_{\mathrm{RU},j}}{P_j + M_j},
+  \qquad
+  RU^{\mathrm{ES}}_c = \frac{\mathit{num}_c \cdot (M_c - X_c) / M_c}{M_c - X_c + P_c}
+  \label{eq:eurostat}
+\end{equation}
+
+% ---------------------------------------------------------------------------
+% Step 5: storage
+\begin{equation}
+  R_{c,\tau} = J_{c,\tau} \cdot RU_{c,\tau},
+  \qquad
+  \pi_{c,t} = \frac{\sum_{\tau=t-12}^{t-1} R_{c,\tau}}{\sum_{\tau=t-12}^{t-1} J_{c,\tau}}
+  \label{eq:storage}
+\end{equation}
+
+% ---------------------------------------------------------------------------
+% Step 6: aggregation to the base period
+\begin{equation}
+  RU_i = \frac{1}{3} \sum_{y=2017}^{2019} RU_{i,y}
+  \label{eq:base}
+\end{equation}

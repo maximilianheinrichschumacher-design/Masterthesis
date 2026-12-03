@@ -24,8 +24,14 @@ Masterthesis/
 │   └── processed/           pipeline output (final_panel.rds, country_vars.rds, ...)
 │
 ├── output/
-│   ├── figures/             plots for the thesis (save with ggsave)
-│   └── tables/              regression tables (e.g. etable / modelsummary → .tex)
+│   ├── figures/             PDFs only, no title/caption (save_thesis(); text in each NOTES.md)
+│   │   ├── maps/            choropleth maps (03_descriptives.R, 03b_maps.R)
+│   │   ├── descriptives/    time series and scatter plots (03_descriptives.R, 03e_data_chapter.R)
+│   │   ├── pipelines/       pipeline flow maps (03d_pipeline_flow_maps.R)
+│   │   └── country/         country pages, appendix (03_descriptives.R)
+│   └── tables/
+│       ├── descriptives/    LaTeX tables (bare tabular) + numbers_for_text.csv (03e_data_chapter.R)
+│       └── checks/          CSV consistency checks (not for the thesis)
 │
 ├── docs/
 │   ├── codebook.csv         every panel variable: definition, source, role, to-dos
@@ -48,8 +54,12 @@ Masterthesis/
 2. To rebuild the panel: `source("run_all.R")`. It needs internet (Eurostat API) and the raw folder `C:/Masterarbeit_Daten`.
 3. To analyse without rebuilding: `final_panel <- readRDS("data/processed/final_panel.rds")`.
 4. New analysis step = new numbered script in `code/` (`02_descriptives.R`, `03_event_study.R`, `04_mechanisms.R`, `05_robustness.R`), each starting with `source("code/00_setup.R")` and reading from `data/processed/`. Add it to `run_all.R`.
-5. Figures and tables go to `output/`; the LaTeX files include them from there (e.g. `\includegraphics{../../output/figures/event_study.pdf}`).
+5. Figures and tables go to `output/`. The thesis is written in Overleaf, which gets a copy of `output/` via `sync_overleaf.ps1` (see 7), so include them as `\includegraphics{output/figures/...}` / `\input{output/tables/...}`.
 6. For every data decision, add a line to `docs/decisions_log.md`. For every new variable, add a row to `docs/codebook.csv`.
+7. **End of every working day: push to GitHub and Overleaf.**
+   - GitHub: commit the day's changes and `git push origin main`.
+   - Overleaf: `powershell -ExecutionPolicy Bypass -File ./sync_overleaf.ps1`. It mirrors `output/` (figures + tables) into the Overleaf project as `output/` (one-way; the `.tex` files written in Overleaf are never touched). Overleaf branch is `main`; the local clone lives in `.overleaf/` (gitignored), the token is stored in the Git Credential Manager.
+   - In Overleaf, include files as `\includegraphics{output/figures/...}` and `\input{output/tables/...}`.
 
 ## Rules
 
