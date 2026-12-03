@@ -43,6 +43,7 @@
 ################################################################################
 
 source("code/00_setup.R")
+source("code/theme_thesis.R")      # write_table_notes()
 
 dir_tab <- file.path(dir_tables, "descriptives")
 dir.create(dir_tab, recursive = TRUE, showWarnings = FALSE)
@@ -122,8 +123,12 @@ write.csv(by_year, file.path(dir_tab, "flow_coverage_year.csv"), row.names = FAL
 ################################################################################
 # 4. Table B: by country, base period 2017-2019
 ################################################################################
-# Countries with at least one non-IEA value or gap in 2017-2019; all
-# others are fully reported by the IEA.
+# Countries whose imputed volume is at least 0.01 bcm per year in
+# 2017-2019 (less cannot move a country's Russian share). Gaps (points
+# without any value, mostly points no longer in use) are no reason to list
+# a country (before 3 Dec 2026 they listed BEL and FRA with 0% imputed);
+# they are reported in Table A only.
+min_imputed_bcm <- 0.01
 
 by_country <- pts |>
   filter(year %in% base_periods$main$years) |>
@@ -132,11 +137,10 @@ by_country <- pts |>
     total_bcm  = sum(mcm_filled) / 1000 / 3,
     sh_imputed = sum(mcm_filled[source %in% c("imputed", "isaccea")]) / sum(mcm_filled),
     n_imputed  = sum(source %in% c("imputed", "isaccea")),
-    n_gaps     = sum(gap),
     points     = paste(sort(unique(point[source %in% c("imputed", "isaccea")])),
                        collapse = ", "),
     .groups = "drop") |>
-  filter(n_imputed > 0 | n_gaps > 0) |>
+  filter(total_bcm * sh_imputed >= min_imputed_bcm) |>
   arrange(desc(sh_imputed))
 
 print(as.data.frame(by_country), digits = 3)
@@ -170,14 +174,53 @@ writeLines(enc2utf8(c(
 )), file.path(dir_tab, "tab_flow_coverage_year.tex"), useBytes = TRUE)
 
 writeLines(enc2utf8(c(
-  "\\begin{tabular}{l r r r r p{0.35\\linewidth}}",
+  "\\begin{tabular}{l r r r p{0.4\\linewidth}}",
   "\\toprule",
-  row_tex("Country", "bcm/year", "Imputed (\\%)", "Point-months", "Gaps", "Border points imputed"),
+  row_tex("Country", "bcm/year", "Imputed (\\%)", "Point-months", "Border points imputed"),
   "\\midrule",
   vapply(seq_len(nrow(by_country)), \(k) with(by_country[k, ],
-    row_tex(geo, num(total_bcm, 1), pc(sh_imputed), n_imputed, n_gaps, points)), character(1)),
+    row_tex(geo, num(total_bcm, 1), pc(sh_imputed), n_imputed, points)), character(1)),
   "\\bottomrule",
   "\\end{tabular}"
 )), file.path(dir_tab, "tab_flow_coverage_country.tex"), useBytes = TRUE)
+
+################################################################################
+# 6. Table notes (output/tables/descriptives/NOTES.md)
+################################################################################
+
+write_table_notes(
+  "tab_flow_coverage_year", dir_tab,
+  label = "tab:flow_coverage",
+  placement = "Appendix (data); cite the 2017--2019 row in the text",
+  caption = "Coverage of the gas flow data",
+  notes = paste0(
+    "Gas entering the ", nrow(sample_iso), " main-sample countries through border points and LNG terminals, ",
+    "summed over all points and months (gross, so transit gas is counted at every border it crosses). ",
+    "IEA: values reported in the IEA Gas Trade Flows. ",
+    "ENTSOG: missing IEA months filled with ENTSOG physical flows (available from January 2021), ",
+    "converted from GWh with a factor calibrated per point on the months both sources report. ",
+    "Imputed: mean of the same calendar month in the two preceding years at that point. ",
+    "Isaccea: five months in 2017--2019 that the IEA records as zero, set to the Negru Vod\\u{a} flow times ",
+    formatC(pts$isaccea_ratio[1], format = "f", digits = 3),
+    " (median ratio of the two ends of the Trans-Balkan line). ",
+    "Point-months: border point $\\times$ direction $\\times$ month cells filled by each method; ",
+    "gaps: cells with no value from any source at points that carried gas before, set to zero. ",
+    "The 2017--2019 row gives bcm per year and shares over the three years. ",
+    "Sources: IEA Gas Trade Flows, ENTSOG Transparency Platform."))
+
+write_table_notes(
+  "tab_flow_coverage_country", dir_tab,
+  label = "tab:flow_coverage_country",
+  placement = "Optional appendix table; one sentence in the text may be enough",
+  size = "small",
+  caption = "Imputed gas flows by country, 2017--2019",
+  notes = paste0(
+    "Countries with at least 0.01 bcm per year of imputed gas in 2017--2019; ",
+    "in all other main-sample countries the imputed volume is smaller or zero. ",
+    "bcm/year: gas entering the country (gross, mean 2017--2019). ",
+    "Imputed: share of that volume that is imputed (same calendar month of the two preceding years, ",
+    "or the Isaccea fill for Romania). ",
+    "Point-months: border point $\\times$ direction $\\times$ month cells imputed. ",
+    "Sources: IEA Gas Trade Flows, ENTSOG Transparency Platform."))
 
 cat("Flow coverage tables written to", dir_tab, "\n")

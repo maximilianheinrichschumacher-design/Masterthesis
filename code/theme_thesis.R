@@ -151,9 +151,9 @@ figure_text <- function(plot) {
   c(title = txt(lab$title), subtitle = txt(lab$subtitle), caption = txt(lab$caption))
 }
 
-write_figure_notes <- function(plot, name, dir) {
-  f <- file.path(dir, "NOTES.md")
-  head <- "# Figure notes\n\nTitle, subtitle and caption removed from each PDF (draft text for the LaTeX caption and notes). Written by save_thesis(); do not edit by hand.\n"
+# NOTES.md: one "## <file>" section per output, replaced on every run, kept
+# in alphabetical order. Shared by figures and tables.
+update_notes <- function(f, head, section, body) {
   secs <- list()
   if (file.exists(f)) {
     lines <- readLines(f, encoding = "UTF-8", warn = FALSE)
@@ -163,13 +163,52 @@ write_figure_notes <- function(plot, name, dir) {
       secs[[sub("^## ", "", lines[starts[k]])]] <- lines[(starts[k] + 1):end]
     }
   }
-  t <- figure_text(plot)
-  t <- t[!is.na(t) & nzchar(t)]
-  secs[[paste0(name, ".pdf")]] <- c("", if (length(t)) paste0("- **", names(t), ":** ", t)
-                                        else "- (no text)", "")
+  secs[[section]] <- c("", body, "")
   secs <- secs[order(names(secs))]
   out <- c(head, unlist(lapply(names(secs), function(n) c(paste("##", n), secs[[n]]))))
   writeLines(enc2utf8(out), f, useBytes = TRUE)
+}
+
+write_figure_notes <- function(plot, name, dir) {
+  head <- paste0("# Figure notes\n\nTitle, subtitle and caption removed from each PDF ",
+                 "(draft text for the LaTeX caption and notes), plus a suggested label. ",
+                 "Written by save_thesis(); do not edit by hand.\n")
+  t <- figure_text(plot)
+  t <- t[!is.na(t) & nzchar(t)]
+  body <- c(paste0("- **label:** `fig:", name, "`"),
+            if (length(t)) paste0("- **", names(t), ":** ", t) else "- (no text)")
+  update_notes(file.path(dir, "NOTES.md"), head, paste0(name, ".pdf"), body)
+}
+
+# Notes for a LaTeX table written as a bare tabular: caption, label, notes
+# and a ready-to-paste table environment. `notes` may contain LaTeX.
+write_table_notes <- function(name, dir, caption, notes, label = paste0("tab:", name),
+                              placement = "Main text", size = NULL) {
+  head <- paste0("# Table notes\n\nOne section per table: file, placement, suggested label, ",
+                 "caption and notes, and the LaTeX block to paste into Overleaf ",
+                 "(paths as in the Overleaf project, which sync_overleaf.ps1 fills with output/). ",
+                 "Preamble: \\usepackage{booktabs, amssymb}. ",
+                 "Written by the scripts in code/; do not edit by hand.\n")
+  body <- c(
+    paste0("- **file:** `", name, ".tex`"),
+    paste0("- **placement:** ", placement),
+    paste0("- **label:** `", label, "`"),
+    paste0("- **caption:** ", caption),
+    paste0("- **notes:** ", notes),
+    "",
+    "```latex",
+    "\\begin{table}[htbp]",
+    "  \\centering",
+    paste0("  \\caption{", caption, "}"),
+    paste0("  \\label{", label, "}"),
+    if (!is.null(size)) paste0("  \\", size),
+    # same path in Overleaf: sync_overleaf.ps1 mirrors output/ as output/
+    paste0("  \\input{", dir, "/", name, "}"),
+    "  \\par\\medskip",
+    paste0("  \\begin{minipage}{\\linewidth}\\footnotesize \\textit{Notes:} ", notes, "\\end{minipage}"),
+    "\\end{table}",
+    "```")
+  update_notes(file.path(dir, "NOTES.md"), head, paste0(name, ".tex"), body)
 }
 
 save_thesis <- function(plot, name, width, height, dir = dir_figures, strip_text = TRUE) {

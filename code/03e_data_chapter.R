@@ -16,7 +16,7 @@
 # Tables are written as bare tabular environments (booktabs): the caption,
 # label and notes go into the LaTeX table environment in Overleaf, e.g.
 #   \begin{table}\centering\caption{...}\label{tab:exposure}
-#     \input{tables/tab_exposure_by_country}
+#     \input{output/tables/descriptives/tab_exposure_by_country}
 #     \begin{minipage}{\linewidth}\footnotesize Notes: ...\end{minipage}
 #   \end{table}
 # Needs \usepackage{booktabs, amssymb} in the preamble.
@@ -370,5 +370,65 @@ nums <- tribble(
                                  value = sprintf("n = %d, E %.3f-%.3f: %s", n, lo, hi, members)))
 
 write.csv(nums, file.path(dir_tab, "numbers_for_text.csv"), row.names = FALSE, fileEncoding = "UTF-8")
+
+
+################################################################################
+# 7. Table notes (output/tables/descriptives/NOTES.md)
+################################################################################
+
+src_flows <- "IEA Gas Trade Flows, ENTSOG, Eurostat (nrg\\_ti\\_gas, nrg\\_te\\_gas, nrg\\_cb\\_gas, nrg\\_cb\\_gasm)"
+
+write_table_notes(
+  "tab_exposure_by_country", dir_tab,
+  label = "tab:exposure",
+  placement = "Appendix (35 rows); refer to it where the text discusses the distribution of $E_i$",
+  size = "small",
+  caption = "Exposure to Russian gas by country, 2017--2019",
+  notes = paste0(
+    "Main sample (", nrow(ctry), " countries), sorted by exposure. ",
+    "$E_i = \\mathit{RU}_i \\times G_i$, base period 2017--2019. ",
+    "$\\mathit{RU}_i$: Russian share of gas supply; Flows: network solved on physical flows (main measure); ",
+    "Eurostat: Eurostat's formula on declared origins (none for Austria, which reports no origins). ",
+    "$G_i$: gas share of gross electricity generation. ",
+    "Imputed: share of the gas entering the country in 2017--2019 that is imputed (Table~\\ref{tab:flow_coverage}). ",
+    "CI: mean carbon intensity of generation (life-cycle, gCO$_2$e/kWh). ",
+    "Sample: included in the Eurostat-based and the balanced sample (Table~\\ref{tab:samples}). ",
+    "$^{\\mathrm{a}}$~$\\mathit{RU}_i$ from Eurostat's formula (no reliable monthly flow data). ",
+    "$^{\\mathrm{b}}$~$G_i$ from Ember (no Eurostat value). ",
+    "$^{\\mathrm{c}}$~No gas network; $E_i = 0$ by construction. ",
+    "$^{\\mathrm{d}}$~Fewer than 36 months in 2017--2019. ",
+    "Sources: ", src_flows, ", Eurostat nrg\\_bal\\_peh, Ember."))
+
+write_table_notes(
+  "tab_samples", dir_tab,
+  label = "tab:samples",
+  placement = "Main text, sample section (or a footnote-sized table in the appendix)",
+  caption = "Estimation samples",
+  notes = paste0(
+    "The panel covers ", nrow(all_iso), " European countries; Russia, Ukraine and Belarus are not included. ",
+    "Main: flow-based exposure available and at least 12 months of electricity data in 2017--2019 ",
+    "(Kosovo: Ember data start in January 2022). ",
+    "Eurostat exposure: the Eurostat-based Russian share is also available. ",
+    "Balanced: carbon intensity observed in every month from January 2017 to December 2024."))
+
+write_table_notes(
+  "tab_summary_stats", dir_tab,
+  label = "tab:summary",
+  placement = "Main text, descriptive statistics",
+  size = "small",
+  caption = "Summary statistics",
+  notes = paste0(
+    "Main sample, ", n_c_pre, " countries. ",
+    "Panel A: country-month observations, January 2015 to December 2024 (N = ",
+    format(nrow(pm), big.mark = ","), " over both periods). ",
+    "Pre: January 2015 -- February 2022; post: March 2022 -- December 2024. ",
+    "Difference: post mean minus pre mean. ",
+    "Generation shares and carbon intensity (life-cycle) from Ember; net imports relative to demand. ",
+    "Russian share: monthly flow-based share of gas supply. ",
+    "Weather: ERA5-based energy indicators (Copernicus C3S), country level; degree days per month, ",
+    "capacity factors between 0 and 1, precipitation weighted by installed hydro capacity. ",
+    "Panel B: one observation per country, base period 2017--2019; ",
+    "the Eurostat-based share is missing for Austria (no declared origins) and Switzerland. ",
+    "Sources: Ember, ", src_flows, ", Eurostat nrg\\_bal\\_peh, Copernicus C3S."))
 print(as.data.frame(nums), right = FALSE)
 cat("Data chapter tables and figures written.\n")
