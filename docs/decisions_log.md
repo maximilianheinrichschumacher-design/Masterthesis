@@ -156,3 +156,114 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   SRB 0 -> 0,013; Korrelation alt/neu 0,979. Vergleich:
   code/exploration/check_ember_vs_eurostat.R. Offen: CHE-Gasanteil ist in
   Ember 0 (vermutlich fehlend), Quelle BFE prüfen.
+
+## Restrukturierung: Frequenz (7. Dez 2026)
+- Entscheidung: Option B, tägliche Daten für alle Länder. Erzeugung je
+  Produktionstyp von der ENTSO-E Transparency Platform (Actual Generation
+  per Production Type, A75), stündlich 2015-2024, aggregiert auf Tage;
+  tägliche Preise.
+- Grund: Der Preiseffekt (Gas-Kohle-Wechsel) wird über kurzfristige
+  Schwankungen identifiziert (Liebensteiner & Kimani 2026, täglich mit
+  ENTSO-E); nach dem Herausrechnen der Trends bleiben bei Monatsdaten nur
+  12 Beobachtungen pro Jahr.
+- Folgen: Stichprobe hängt von der ENTSO-E-Abdeckung ab (TUR, Teile des
+  Balkans wahrscheinlich lückenhaft); eigene tägliche CI mit
+  Ember-Emissionsfaktoren, validiert gegen Ember ci_gen auf Monatsebene.
+- Noch offen: Stichprobenregel, Preisreihen, Grenzkostenformel,
+  Wirkungsgrade, Preisvariable, Trendbehandlung, Outcome.
+
+## Preisreihen (7. Dez 2026)
+- Reihen wie Liebensteiner & Kimani (2026), Abschnitt 3.2: ICE Dutch TTF
+  Front Month (€/MWh), API2 CIF ARA Front Month MTFc1 ($/t), EUA (€/t),
+  jeweils täglicher Schlusskurs von investing.com, 2015-2025. Rohdateien in
+  "07. Fuel and Carbon Prices". Geprüft: keine Duplikate, Lücken nur
+  Wochenenden/Feiertage; API2 hat ca. 250 Handelstage/Jahr, TTF/EUA ca. 257;
+  API2 an 7,8 % der Tage unverändert, Volumen bei 59 % leer.
+- Tage ohne Preis (Wochenenden, Feiertage): letzter Schlusskurs wird
+  übernommen, je Reihe einzeln; Flag für fortgeschriebene Preise (Robustheit:
+  nur Handelstage). L&K dokumentieren das nicht; ihre Fallzahl (19.363 bei
+  6 Ländern 2015-2023) zeigt aber, dass sie alle Kalendertage nutzen.
+- Offen (Punkt Grenzkosten): Umrechnung API2 $/t -> €/MWh_th
+  (EZB-Wechselkurs, Heizwert 6.000 kcal/kg NAR laut API2-Spezifikation);
+  L&K dokumentieren keine Umrechnung.
+
+## Wirkungsgrade für die Grenzkosten (7. Dez 2026)
+- Entscheidung: Wirkungsgrade ρ je Land, Jahr und Brennstoff aus den
+  Eurostat-Energiebilanzen (Stromerzeugung / Brennstoffeinsatz, nur reine
+  Stromkraftwerke, damit KWK nicht verzerrt). Fehlende Länder/Jahre
+  (CHE, teils Balkan) und unplausible Werte: Mittelwert aus
+  Liebensteiner & Kimani (2026), Tabelle A2. Robustheit: L&K-Mittelwert für
+  alle Länder.
+- Validierung: Für CZ, DE, IE, IT, NL, PL Vergleich mit L&K Tabelle A2.
+- Verworfen: (a) Platts-Nachbau mit offenen Kraftwerksdaten (GEM) und L&K
+  Tabelle A1: 1-2 Tage Aufwand für wenig Gewinn. (b) ρ aus Ember-Faktoren
+  zurückrechnen: bei Gas kein Zusammenhang (Korrelation ρ_L&K mit 1/EF_Ember
+  = -0,17, 6 Länder 2017-19), weil Ember-Gasfaktoren (Jordaan et al. 2022)
+  vor allem Vorketten-Methan und KWK-Behandlung abbilden; bei Steinkohle
+  0,91. Ember-Faktoren bleiben nur für die Emissionen/CI.
+- Offen: genaue Eurostat-Codes und Plausibilitätsregel nach Sichtung.
+- Regel festgelegt (7. Dez 2026): ein fester Wert je Land und Brennstoff,
+  Mittel 2017-19 (Vorkriegszeit wie G_i und E_i; vermeidet, dass der
+  Betrieb in der Krise 2022 selbst in ρ steckt, und glättet Rauschen).
+  Eurostat-Wert nur, wenn reine Stromkraftwerke 2017-19 mind. 50 % der
+  Stromerzeugung des Brennstoffs abdecken UND mind. 1 TWh/Jahr erzeugen.
+  Sonst L&K Tabelle A2 des Landes (2017-19), sonst Mittel der 6 L&K-Länder
+  2017-19. Brennstoffe: Gas G3000; Steinkohle = C0110 + C0121 + C0129
+  (Eurostat meldet für Kraftwerke die Sorten, nicht C0100); Braunkohle C0220.
+  Schwellen 50 % / 1 TWh sind eigene Wahl, nicht aus der Literatur;
+  Robustheit: 25 % / 75 % und L&K-Mittel für alle Länder.
+  Skript: code/01d_efficiency.R; Prüfung: code/exploration/check_eurostat_efficiency.R.
+
+## Wechselkurs für API2 (7. Dez 2026)
+- USD/EUR: EZB-Referenzkurs, täglich (ECB Data Portal, Reihe
+  EXR.D.USD.EUR.SP00.A, USD je 1 EUR; geladen als eurofxref-hist.zip von
+  ecb.europa.eu am 7.12.2026, da das Data Portal nicht erreichbar war,
+  gleiche Referenzkurse). Tage ohne Kurs (Wochenenden,
+  TARGET-Feiertage): letzter Kurs übernommen, wie bei den Preisen.
+  API2 in €/t = $/t / (USD je EUR) am selben Tag.
+
+## Heizwerte für die Grenzkosten (7. Dez 2026)
+- Kohle (API2): 6.000 kcal/kg NAR laut Argus/McCloskey API-2-Methodik
+  (Argus-Komponente "cif ARA 6,000 kcal"); 6.000 × 4,1868 kJ/kcal =
+  25,12 GJ/t = 6,978 MWh_th/t (unterer Heizwert). API2 €/MWh_th =
+  API2 €/t / 6,978. Die ICE-Kontraktbedingungen (Rotterdam Coal Futures)
+  nennen keine Qualität, verweisen nur auf den API-2-Index.
+- Gas (TTF): Preis unverändert in €/MWh verwendet, wie Liebensteiner &
+  Kimani (2026), die keine Umrechnung erwähnen. Bekannt: TTF-Energie ist
+  nach VO (EU) 2015/703 Art. 13 auf Brennwertbasis (kWh based on GCV),
+  η (IPCC/UBA) und ρ (Eurostat) auf Heizwertbasis; eine Umrechnung
+  (p/0,9) würde Gas um ca. 11 % teurer rechnen. Bewusst nicht umgerechnet,
+  um L&K zu folgen; im Methodenteil als Vereinfachung nennen.
+
+## Braunkohle in den Grenzkosten (7. Dez 2026)
+- Option A wie Liebensteiner & Kimani (2026), Gl. (1), f ∈ {hard coal,
+  natural gas}: Grenzkostenvergleich nur Gas gegen Steinkohle. Braunkohle
+  hat keinen Marktpreis, niedrige Brennstoffkosten und läuft meist durch;
+  sie bleibt im Outcome (Kohle, CI), nicht in der Formel.
+- Hinweis für den Text: In Ländern fast ohne Steinkohle (SRB, BIH, MKD, XKX,
+  BGR, teils CZE) ist der Schalter eher ein Signal "Kohle wird gegenüber
+  Gas günstig" als ein genauer Wechselpunkt; Länderunterschiede kommen im
+  Design über G_i und Cap_i.
+- Grenzkosten: MC_f = (p_f + η_f · p_EUA) / ρ_f in €/MWh_el, η Gas 0,2008,
+  Steinkohle 0,3382 tCO2/MWh_th (L&K; IPCC 2006, UBA 2022).
+  Skript: code/01f_marginal_costs.R.
+
+## Identifikation und Trendbehandlung (7. Dez 2026)
+- Option 3 (beides), Tagesdaten:
+  1. Hauptergebnis: Krisendesign (Differenz-in-Differenzen / Event-Study)
+     auf Tagesdaten. Vergleich 2022 mit der Vorkriegsreferenz
+     (Mär 2017 - Feb 2020, Entscheidung 3. Dez) über Länder mit
+     unterschiedlicher Umstiegskapazität (Cap_i) und Gasabhängigkeit (G_i).
+     Tages-FE (alles, was an einem Tag für alle Länder gleich ist: Preise,
+     Krise insgesamt) und Land × Kalendermonat-FE (Saisonalität).
+  2. Mechanismus: Schalter 1(MC_Gas > MC_Kohle) wie Liebensteiner &
+     Kimani (2026) mit Land × Jahr-, Kalendermonat- und Wochentag-FE
+     (kurzfristiges Umschalten innerhalb eines Jahres).
+- Grund: Mit Land × Jahr-FE allein fällt 2022 weg (Schalter 2022 an 98 %
+  der Länder-Tage = 1, keine Variation innerhalb des Jahres); die
+  Forschungsfrage zielt aber auf die Veränderung 2022.
+- Risiko Hauptdesign: langfristiger Kohlerückgang in manchen Ländern
+  (Test 3. Dez). Vor dem Schätzen festlegen: Pre-Trend-Test; ob
+  länderspezifische Trends (auf der Vorkriegszeit geschätzt) aufgenommen
+  werden. Noch offen: Outcome, Preisvariable im Mechanismusschritt,
+  Behandlung von Cap_i/G_i (stetig/Interaktion), Stichprobenregel.

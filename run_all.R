@@ -9,7 +9,10 @@
 scripts <- c(
   "code/01a_entsog_flows.R",      # ENTSOG flows for IEA gaps (cached downloads)
   "code/01_gas_origin_flows.R",   # Russian share of gas supply (Eurostat, flows)
-  "code/02_build_panel.R"         # country x month panel
+  "code/02_build_panel.R",        # country x month panel
+  "code/01d_efficiency.R",        # plant efficiencies rho (needs the panel's country list)
+  "code/01e_prices.R",            # daily TTF, API2, EUA, USD/EUR on a full calendar
+  "code/01f_marginal_costs.R"     # daily MC gas vs hard coal per country
 )
 
 for (s in scripts) {
