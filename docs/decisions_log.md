@@ -267,3 +267,26 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
   länderspezifische Trends (auf der Vorkriegszeit geschätzt) aufgenommen
   werden. Noch offen: Outcome, Preisvariable im Mechanismusschritt,
   Behandlung von Cap_i/G_i (stetig/Interaktion), Stichprobenregel.
+
+## Outcome des Hauptdesigns (7. Dez 2026)
+- Hauptoutcome: tägliche CO2-Intensität (gCO2e/kWh) aus ENTSO-E-Erzeugung
+  × Ember-Lebenszyklusfaktoren je Land und Brennstoff. Grund:
+  Forschungsfrage und Titel, gleiches Outcome wie Teil 2 und die
+  Monatsergebnisse, erfasst alle Kanäle. Wettereinflüsse auf die
+  Erneuerbaren über ERA5-Kontrollen (tägliche Auflösung nötig, siehe unten).
+- Mt CO2e am Ende aus CI-Effekt × Erzeugung (keine eigene Emissionsgröße).
+- Mechanismus-Outcomes (7. Dez 2026, entschieden):
+  (a) Exakte Zerlegung: CI_it = Σ_f EF_if · s_ift (Ember-Faktoren fix je
+      Land und Brennstoff); dieselbe Regression mit EF_if · s_ift je
+      Quellgruppe als Outcome, die Koeffizienten summieren sich exakt zum
+      CI-Effekt (OLS linear). Gruppen: Kohle (Stein + Braun), Gas, Öl und
+      sonstige fossile, Kernkraft, Wasser, Wind + Solar, Bioenergie und
+      Sonstige. Erfasst auch Länder ohne Kohle oder Gas.
+  (b) Zusätzlich Mengen je Quellgruppe in % der mittleren täglichen
+      Gesamterzeugung 2017-19 (wie Test 3. Dez), um Nachfragerückgang und
+      Importe sichtbar zu machen.
+  (c) log Kohleerzeugung nur im Mechanismusschritt mit dem Preisschalter,
+      zum Vergleich mit L&K.
+- Hinweis für Schritt 2: Länder ohne Kohle/Gas (Cap_i bzw. G_i = 0) sind
+  Vergleichsgruppe, haben 2022 aber eigene Schocks (FRA Kernkraft, Dürre
+  und Wasserkraft); Umgang damit in Schritt 2 entscheiden.

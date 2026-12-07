@@ -39,14 +39,17 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 | Lignite | not in the marginal-cost formula (as L&K) | 7 Dec |
 | Emissions / CI | Ember lifecycle factors per country and fuel | 7 Dec |
 | Identification | **Option 3**: main = crisis design on daily data (day FE, country × month-of-year FE); mechanism = L&K switch with country × year FE | 7 Dec |
+| Main outcome | **Daily CI** (ENTSO-E × Ember factors); Mt CO2e from CI effect × generation | 7 Dec |
+| Mechanism outcomes | (a) exact decomposition of CI into source contributions EF × share (all countries); (b) volumes as % of pre-war daily generation; (c) log coal generation for the L&K comparison | 7 Dec |
 | Not built | direct emissions, consumption-based CI (limitations only) | 26 Nov |
 
 ## 4. Open decisions (in this order)
 
 1. **Mapping ENTSO-E production types → Ember categories** (incl. pumped storage consumption). Draft from Ember methodology → you decide.
 2. **Sample rule** for the daily data (after the ENTSO-E coverage table).
-3. **Outcome(s):** daily CI, coal generation, coal share of fossil generation.
-4. **How Cap_i and G_i enter** the main design (separately, interaction, continuous or groups); fill Cap_i for GBR and CHE.
+3. ~~Outcome(s)~~ decided 7 Dec (see above).
+4. **How Cap_i and G_i enter** the main design. Options on the table (7 Dec): A continuous G, Cap and G × Cap × crisis (suggested main), B separately, C ex-ante group rule as L&K Section 3.1 (suggested robustness). Facts: cor(G, Cap) = −0.39; ~7 countries high in both; Cap missing for GBR, CHE; EST Cap 0.75 is oil shale (Ember: other fossil). Sub-points: Cap as capacity vs pre-war coal generation share; country-specific 2022 shocks in the comparison group (FRA nuclear, drought/hydro).
+4b. **Daily ERA5 weather** needed for the daily CI (current download is monthly): check whether the CDS dataset offers daily resolution, then re-download.
 5. **Trends in the main design:** pre-trend test only, or plus country-specific trends from the pre-war period. Decide before estimating.
 6. **Price variable in the mechanism step:** binary switch (L&K) or spread.
 7. **Part 2 frequency:** under decision B daily; confirm, or keep the monthly Ember version for E_i.
@@ -66,6 +69,8 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 | ENTSO-E → daily generation by Ember category, daily CI | new (`01g_...`) | after mapping decision |
 | Validation: daily CI → monthly vs Ember `ci_gen` | new check | after daily CI |
 | Daily panel: country × day with G_i, Cap_i, E_i, weather, prices, MC | new (`02b_build_daily_panel.R`) | after the above |
+
+**Start next session with open decision 4 (step 2).**
 
 ## 6. Next steps and milestones
 
