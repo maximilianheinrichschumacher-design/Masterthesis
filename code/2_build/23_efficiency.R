@@ -1,6 +1,6 @@
 ################################################################################
 # Master's thesis: The Carbon Cost of Gas Dependence
-# Script: 01d_efficiency.R
+# Script: 2_build/23_efficiency.R
 # Purpose: Plant efficiencies rho (electricity output / fuel input) per
 #          country and fuel for the marginal-cost formula
 #          MC = (p_fuel + eta * p_CO2) / rho  (Liebensteiner & Kimani 2026,

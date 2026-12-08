@@ -103,7 +103,7 @@ ol.plain{margin:0;padding-left:1.3rem;display:flex;flex-direction:column;gap:8px
 <header style="display:flex;flex-direction:column;gap:16px">
   <div class="eyebrow">Master's thesis · data chapter · exposure measure</div>
   <h1>Tracing Russian Gas</h1>
-  <p class="lede">How the Russian share of each country's gas supply, <i>RU<sub>i</sub></i>, is computed from physical cross-border flows. One small example network runs through every step. The same code logic as <code>code/01_gas_origin_flows.R</code>, sections 2b–5.</p>
+  <p class="lede">How the Russian share of each country's gas supply, <i>RU<sub>i</sub></i>, is computed from physical cross-border flows. One small example network runs through every step. The same code logic as <code>code/2_build/21_gas_network.R</code>, sections 2b–5.</p>
   <div class="formula">
     <math display="block"><msub><mi>E</mi><mi>i</mi></msub><mo>=</mo><mrow style="color:var(--ru)"><msub><mi>RU</mi><mi>i</mi></msub></mrow><mo>×</mo><msub><mi>G</mi><mi>i</mi></msub></math>
     <div class="cap">Exposure = <span class="ru">Russian share of gas supply</span> (this page) × gas share of electricity generation (Eurostat nrg_bal_peh). Both averaged over 2017–2019.</div>
@@ -403,7 +403,7 @@ ol.plain{margin:0;padding-left:1.3rem;display:flex;flex-direction:column;gap:8px
     <li><b>Origin = first source outside the network.</b> Russia, Belarus and Russian LNG are Russian. Norway, North Africa, Azerbaijan, Iran and other LNG are not. Ukraine is a node (its exports were 99.6 % Russian in 2017–19).</li>
   </ol>
   <p><b>Main text:</b> assumptions 1, 2 and 5, the balance equation (Step 2), s = (I − A)<sup>−1</sup>b, the supply share (Step 4), one sentence on storage, the example or the AUT/SVN/HRV case. <b>Appendix:</b> data preparation (Step 0), r<sub>c</sub>, storage equations, aggregation.</p>
-  <p class="foot">Code: <code>code/01_gas_origin_flows.R</code>, section 2b (corridors, LNG), 3 (production, storage), 4 (<code>solve_network()</code>), 5 (monthly, annual, windows), 6 (Eurostat formula). Exposure built in <code>code/02_build_panel.R</code>, section 6. Example network numbers are illustrative; country numbers are from the panel as of 30 Nov 2026.</p>
+  <p class="foot">Code: <code>code/2_build/21_gas_network.R</code>, section 2b (corridors, LNG), 3 (production, storage), 4 (<code>solve_network()</code>), 5 (monthly, annual, windows), 6 (Eurostat formula). Exposure built in <code>code/02_build_panel.R</code>, section 6. Example network numbers are illustrative; country numbers are from the panel as of 30 Nov 2026.</p>
 </section>
 
 </div>

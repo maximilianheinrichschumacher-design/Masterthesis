@@ -1,6 +1,6 @@
 # Figures: style and how to make new ones
 
-All thesis figures use one style, **"Journal"**, defined once in `code/theme_thesis.R`. Never set fonts, colours or theme elements inside a figure script; change them in `theme_thesis.R` so every figure stays consistent. The reference output is `output/figures/country/DEU.pdf` (built by `code/03_descriptives.R`).
+All thesis figures use one style, **"Journal"**, defined once in `code/theme_thesis.R`. Never set fonts, colours or theme elements inside a figure script; change them in `theme_thesis.R` so every figure stays consistent. The reference output is `output/figures/country/DEU.pdf` (built by `code/3_describe/33_country_pages.R`).
 
 **Since 3 Dec 2026:** figures are saved as **PDF only**, and the PDF carries **no title, subtitle or caption**. Those go into the LaTeX `\caption{}` and notes in Overleaf. Scripts still set them in `labs()`, and `save_thesis()` copies them into `NOTES.md` in the figure's folder before it removes them, as a draft for the LaTeX caption. Panel labels (`"A  Flows"`), facet strips and legends stay in the figure.
 

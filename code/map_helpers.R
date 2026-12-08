@@ -1,7 +1,7 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
 # Script: map_helpers.R
-# Purpose: Shared map building blocks for 03_descriptives.R and 03b_maps.R:
+# Purpose: Shared map building blocks for 3_describe/31_maps.R and 32_pipeline_maps.R:
 #          country geometry (Natural Earth, EPSG:3035), label points, text
 #          colour on fills, and draw_map() for one choropleth.
 # Needs: sf, rnaturalearth, theme_thesis.R loaded.

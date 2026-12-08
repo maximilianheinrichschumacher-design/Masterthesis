@@ -46,7 +46,7 @@ for (d in c(dir_processed, dir_figures, dir_tables)) {
 # the data, so extended periods remain available for robustness.
 main_period_years <- 2015:2024
 
-# Base period for the pre-war variables (see 02_build_panel.R section 6).
+# Base period for the pre-war variables (see 2_build/22_monthly_panel.R section 6).
 # Alternative base periods (2015-19, 2019) and monthly exposure windows were
 # removed on 8 Dec 2026 (unused in the daily design; in git up to 53c30d6).
 # A variant can be added again as another list element with its own suffix.
@@ -77,7 +77,7 @@ precip_zero_countries <- c("DNK", "EST", "HUN", "NLD", "MLT", "CYP", "XKX")
 
 
 # ---- Hand-coded policy indicators (robustness) -------------------------------
-# Built in 02_build_panel.R section 7.1; sources in docs/sources.md.
+# Built in 2_build/22_monthly_panel.R section 7.1; sources in docs/sources.md.
 
 # EU-27 member states (membership since before 2015; UK left on 31 Jan 2020).
 # Used for the EU-only sample.
@@ -118,7 +118,7 @@ iberia_to        <- as.Date("2023-12-01")
 # Direct pipeline link to Russia (country level, pre-war 2017-2019):
 # pipeline_ru     = border entry point for gas coming directly from Russia
 #                   or Belarus (Belarus counts as Russian source, as in
-#                   01_gas_origin_flows.R):
+#                   2_build/21_gas_network.R):
 #                   DEU (Nord Stream, Greifswald), POL (Yamal, Kondratki /
 #                   Wysokoje), LTU (Kotlovka, from Belarus), LVA (Korneti,
 #                   Izborsk-Incukalns), EST (Varska, Narva), FIN (Imatra),

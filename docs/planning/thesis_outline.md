@@ -69,14 +69,14 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 
 | Step | Script | Status |
 |---|---|---|
-| Monthly panel (Ember, Eurostat, gas network, weather) | `01a`, `01`, `01b`, `02_build_panel.R` | done |
-| ENTSO-E download | `01c_entsoe_download.py` | running (276 of ~370 files on 8 Dec; 6 failed country-years to retry) |
-| Cap_i rebuild: add oil-only and peat-only plants; fill GBR, CHE | `02_build_panel.R` | next (8 Dec) |
+| Monthly panel (Ember, Eurostat, gas network, weather) | `01a`, `01`, `01b`, `2_build/22_monthly_panel.R` | done |
+| ENTSO-E download | `1_download/14_entsoe_generation.py` | done 8 Dec (303 files; MLT 2021 no data) |
+| Cap_i rebuild: add oil-only and peat-only plants; fill GBR, CHE | `2_build/22_monthly_panel.R` | next (8 Dec) |
 | Daily weather: wind/solar daily (done), IWP monthly per day | new (`01i_weather_daily.R`) | next |
-| Daily degree days from gridded t2m + C3S pop weights; check vs monthly C3S | `01b2_era5_t2m_grid_download.py` (running), R step new | after download |
-| Efficiencies ρ | `01d_efficiency.R` | done |
-| Daily prices + ECB | `01e_prices.R` | done |
-| Marginal costs, switch, spread | `01f_marginal_costs.R` | done |
+| Daily degree days from gridded t2m + C3S pop weights; check vs monthly C3S | `1_download/13_era5_t2m_grid.py` (running), R step new | after download |
+| Efficiencies ρ | `2_build/23_efficiency.R` | done |
+| Daily prices + ECB | `2_build/24_prices.R` | done |
+| Marginal costs, switch, spread | `2_build/25_marginal_costs.R` | done |
 | ENTSO-E coverage table | new | next |
 | ENTSO-E → daily generation by Ember category, daily CI | new (`01g_...`) | after mapping decision |
 | Validation: daily CI → monthly vs Ember `ci_gen` | new check | after daily CI |

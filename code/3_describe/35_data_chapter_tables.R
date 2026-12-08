@@ -1,10 +1,10 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 03e_data_chapter.R
+# Script: 3_describe/35_data_chapter_tables.R
 # Purpose: Tables, figures and in-text numbers for the data chapter
 #          (style: code/theme_thesis.R)
 #
-# Input:  data/processed/final_panel.rds (02_build_panel.R)
+# Input:  data/processed/final_panel.rds (2_build/22_monthly_panel.R)
 # Output: output/tables/descriptives/tab_exposure_by_country.tex
 #         output/tables/descriptives/tab_summary_stats.tex
 #         output/tables/descriptives/tab_samples.tex
@@ -26,7 +26,7 @@
 #   Pre / post    Jan 2015 - Feb 2022 / Mar 2022 - Dec 2024 (the invasion on
 #                 24 Feb 2022 counts as pre for these descriptives)
 #   Exposure      E_i = RU_i x G_i, base period 2017-2019 (exposure_flow)
-#   Groups        thirds of E_i in the main sample (as in 03_descriptives.R)
+#   Groups        thirds of E_i in the main sample (as in 3_describe/34_russian_exposure_figures.R)
 ################################################################################
 
 source("code/00_setup.R")

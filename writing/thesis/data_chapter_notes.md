@@ -1,6 +1,6 @@
 # Data chapter: writing notes
 
-Rebuilt 30 Nov 2026 from the repo (`docs/decisions_log.md`, `docs/codebook.csv`, `docs/sources.md`, `code/01_gas_origin_flows.R`, `code/02_build_panel.R`) and the current panel (`data/processed/final_panel.rds`, 4,840 rows × 176 columns). All numbers below come from that panel. Re-check them if the panel is rebuilt.
+Rebuilt 30 Nov 2026 from the repo (`docs/decisions_log.md`, `docs/codebook.csv`, `docs/sources.md`, `code/2_build/21_gas_network.R`, `code/2_build/22_monthly_panel.R`) and the current panel (`data/processed/final_panel.rds`, 4,840 rows × 176 columns). All numbers below come from that panel. Re-check them if the panel is rebuilt.
 
 ---
 
@@ -116,7 +116,7 @@ Write it like this (matrix form is enough in the text; the storage detail can be
 - For any period (year, base period, rolling window), flows and production are first summed over the period, then the network is solved once.
 - The same solver gives annual, monthly and trailing-3-month shares.
 
-**3.3.2a The network solve in full detail** (from `code/01_gas_origin_flows.R`, sections 2b, 4, 5)
+**3.3.2a The network solve in full detail** (from `code/2_build/21_gas_network.R`, sections 2b, 4, 5)
 
 *Notation (one period: a month, a year or a window; all quantities in mcm summed over the period)*
 
@@ -212,7 +212,7 @@ Differences to the flow method: declared commercial origins vs. physical flows; 
 
 **3.3.3 Data**
 - **IEA Gas Trade Flows** (monthly physical flows by border entry point, mcm, Oct 2008 – Aug 2026; file `Export_GTF_IEA_202608.xlsx`, downloaded 11 Nov 2026).
-- **ENTSOG Transparency Platform** physical flows (daily, kWh/d, aggregated to months) fill IEA gaps from 2021 (API serves only the last five years). Conversion kWh → mcm calibrated per point, else median 0.0895 mcm/GWh. 20 point directions mapped (`01a_entsog_flows.R`).
+- **ENTSOG Transparency Platform** physical flows (daily, kWh/d, aggregated to months) fill IEA gaps from 2021 (API serves only the last five years). Conversion kWh → mcm calibrated per point, else median 0.0895 mcm/GWh. 20 point directions mapped (`1_download/11_entsog_flows.R`).
 - Remaining gaps: mean of the same calendar month in the two previous years (mainly 2019–2020: NLD, HUN, Russia → Ukraine). Flags per country and period: `flow_entsog_share_*`, `flow_imputed_share_*`, `flow_gaps_*`. **TODO: report the imputed share for the 2017–2019 base period in the appendix table.** ENTSOG is 0 in the base period by construction (data start 2021).
 - **Eurostat** `nrg_cb_gasm` (monthly production; stock change) and `nrg_cb_gas` (annual balance). Missing monthly production: non-producers 0; producers filled with the same calendar month of the last year with data (POL from Oct 2023, GBR from Nov 2020).
 - All Eurostat tables frozen on 18 Nov 2026 (`get_eurostat_frozen()`, `data/raw/eurostat/`), for reproducibility. Mention in a footnote.
@@ -244,7 +244,7 @@ Differences to the flow method: declared commercial origins vs. physical flows; 
 | SWE | 0.18 | 0.03 | via DNK/DEU |
 | CZE | 0.65 | 0.97 | flows: part of supply via DEU/NOR mix; check and explain |
 
-- Include a scatter of flow vs. Eurostat exposure with the 45° line (you have comparison maps in `03b_maps.R`).
+- Include a scatter of flow vs. Eurostat exposure with the 45° line (you have comparison maps in `3_describe/31_maps.R`).
 - Main measure = flows; Eurostat = robustness. Reasons: covers CHE, fixes AUT, handles multi-step transit, consistent monthly series for the realised loss.
 
 ### 3.4 Base period 2017–2019
@@ -310,7 +310,7 @@ Hand-coded policy indicators (sources in `docs/sources.md`; TODO: exact URLs):
 - **Table 1: Data sources** (from `docs/sources.md`): variable, source, frequency, coverage.
 - **Table 2: Exposure by country**: RU_i (flow, Eurostat), G_i, E_i, CI pre-war and 2023, flags (fallback, short pre-period). The numbers are in the panel; one call to `country_vars.rds`.
 - **Table 3: Summary statistics** (main sample, 2015–2024, pre/post split).
-- Fig: map or bar chart of E_i; scatter RU_i vs. G_i; flow vs. Eurostat scatter; pipeline flow map (`03d_pipeline_flow_maps.R`) as a motivation figure for the network method; CI over time by exposure group (fig 4–8 in `03_descriptives.R`).
+- Fig: map or bar chart of E_i; scatter RU_i vs. G_i; flow vs. Eurostat scatter; pipeline flow map (`3_describe/32_pipeline_maps.R`) as a motivation figure for the network method; CI over time by exposure group (fig 4–8 in `3_describe/34_russian_exposure_figures.R`).
 
 ---
 

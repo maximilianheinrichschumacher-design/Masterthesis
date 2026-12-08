@@ -1,12 +1,12 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 03d_pipeline_flow_maps.R
+# Script: 3_describe/32_pipeline_maps.R
 # Purpose: Maps of the main European gas pipelines, each drawn along its
 #          whole route with width = annual flow and colour = Russian share
 #          of the gas, on countries filled by the carbon intensity of their
 #          electricity (Ember, annual), 2019 and 2021-2024.
 #
-# Input:  data/processed/gas_pair_flows_monthly.rds (01_gas_origin_flows.R)
+# Input:  data/processed/gas_pair_flows_monthly.rds (2_build/21_gas_network.R)
 #         SciGRID_gas IGGIELGN v1.1.2 (CC-BY 4.0): faint background network,
 #           LNG terminals
 # Output: output/figures/pipelines/pipeflow_<year>.pdf
@@ -412,7 +412,7 @@ pipeflow_map <- function(yr, compact = FALSE) {
            "Each pipeline is drawn along a simplified route; every border crossing carries the annual flow",
            "in the main direction between the two countries (several pipelines on one border share it by capacity).",
            "Dashed grey: < 0.5 bcm that year. Russian shares trace transit through the whole network",
-           "(01_gas_origin_flows.R). Squares: LNG imports per terminal (country total split by IEA terminal flows; colour = country's Russian LNG share). Faint lines: full network.",
+           "(2_build/21_gas_network.R). Squares: LNG imports per terminal (country total split by IEA terminal flows; colour = country's Russian LNG share). Faint lines: full network.",
            "Countries: annual carbon intensity of electricity generation (Ember, lifecycle), weighted by monthly generation; grey = outside the panel.",
            "Sources: IEA Gas Trade Flows, ENTSOG, Eurostat, Ember; network: SciGRID_gas IGGIELGN (CC-BY 4.0)."), 200)) +
     theme_thesis_map() +

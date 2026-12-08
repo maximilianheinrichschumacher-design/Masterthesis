@@ -1,9 +1,9 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 01a_entsog_flows.R
+# Script: 1_download/11_entsog_flows.R
 # Purpose: Physical gas flows from the ENTSOG Transparency Platform for the
 #          border points where the IEA Gas Trade Flows have gaps (N/A).
-#          Used in 01_gas_origin_flows.R to fill those months.
+#          Used in 2_build/21_gas_network.R to fill those months.
 #
 # Why: The IEA file has no values for several large points from 2019 on,
 #   e.g. Russia -> Ukraine (~7.7 bcm/month before), Norway / Belgium /
@@ -18,7 +18,7 @@
 #     used where possible (entry side).
 #   - Daily "Physical Flow" (kWh/d) is downloaded per point direction and
 #     year, cached as CSV in raw_dir, and summed to months (GWh).
-#   - Conversion to mcm happens in 01_gas_origin_flows.R, calibrated per
+#   - Conversion to mcm happens in 2_build/21_gas_network.R, calibrated per
 #     series on months where IEA and ENTSOG both have values.
 #
 # Not filled: UK points (the UK TSO's ENTSOG reporting is incomplete after

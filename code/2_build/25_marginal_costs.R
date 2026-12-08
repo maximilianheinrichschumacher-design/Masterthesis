@@ -1,6 +1,6 @@
 ################################################################################
 # Master's thesis: The Carbon Cost of Gas Dependence
-# Script: 01f_marginal_costs.R
+# Script: 2_build/25_marginal_costs.R
 # Purpose: Daily short-run marginal costs of gas- and hard-coal-fired power
 #          per country (Liebensteiner & Kimani 2026, eq. 1):
 #            MC_f = (p_f + eta_f * p_EUA) / rho_f        [EUR/MWh_el]
@@ -11,7 +11,7 @@
 #   p_coal = API2 EUR/t / 6.978 MWh_th/t (6,000 kcal/kg NAR, Argus API 2)
 #   eta    = 0.2008 (gas), 0.3382 (hard coal) tCO2/MWh_th (L&K; IPCC 2006,
 #            UBA 2022)
-#   rho    = data/processed/efficiency.rds (01d_efficiency.R)
+#   rho    = data/processed/efficiency.rds (2_build/23_efficiency.R)
 #   Lignite is not in the formula (option A, as L&K).
 #
 # The price variable (binary switch vs continuous spread) is NOT decided

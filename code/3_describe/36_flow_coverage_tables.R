@@ -1,6 +1,6 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 03f_flow_coverage.R
+# Script: 3_describe/36_flow_coverage_tables.R
 # Purpose: Data-coverage tables for the gas flows: how much of the gas
 #          entering the sample countries is reported by the IEA, filled from
 #          ENTSOG, or imputed, by year and by country.
@@ -12,10 +12,10 @@
 #        (point, exit country, entry country), one column per month, in mcm.
 #        Missing months are "N/A".
 #      - ENTSOG Transparency Platform, operational data "Physical Flow"
-#        (01a_entsog_flows.R -> data/processed/entsog_monthly.rds), in GWh,
+#        (1_download/11_entsog_flows.R -> data/processed/entsog_monthly.rds), in GWh,
 #        mapped to the IEA border points. The API serves only the last five
 #        years, so ENTSOG values exist from January 2021.
-#   2. 01_gas_origin_flows.R, section 2, decides the source of every
+#   2. 2_build/21_gas_network.R, section 2, decides the source of every
 #      point-month, in this order:
 #        iea      the IEA value
 #        entsog   ENTSOG GWh x conversion factor (sum IEA / sum ENTSOG over
@@ -32,7 +32,7 @@
 #   3. This script sums the point-months that enter the 35 main-sample
 #      countries by year (Table A) and by country for 2017-2019 (Table B).
 #
-# Volumes are before the route adjustments of 01_gas_origin_flows.R
+# Volumes are before the route adjustments of 2_build/21_gas_network.R
 # section 2b (Kaliningrad transit, TurkStream, Kipi, Russian LNG split),
 # which move gas between labels but do not add or fill months.
 #

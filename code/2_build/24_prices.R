@@ -1,6 +1,6 @@
 ################################################################################
 # Master's thesis: The Carbon Cost of Gas Dependence
-# Script: 01e_prices.R
+# Script: 2_build/24_prices.R
 # Purpose: Daily fuel and carbon prices on a full calendar (2015-2025) for the
 #          marginal-cost formula (Liebensteiner & Kimani 2026, Section 3.2).
 #

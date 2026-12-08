@@ -1,6 +1,6 @@
 """
 Master's thesis: The Carbon Cost of Gas Dependence
-Script: 01b2_era5_t2m_grid_download.py
+Script: 1_download/13_era5_t2m_grid.py
 Purpose: Download what is needed to rebuild the C3S heating and cooling
          degree days at DAILY resolution (decision 8 Dec 2026):
          1. Daily mean 2m temperature on the 0.25 degree ERA5 grid, Europe
@@ -32,7 +32,7 @@ Output: "06. Era5/t2m_daily_grid/t2m_daily_mean_<year>.nc" and
         "06. Era5/masks/c3s_popweights_masks.<ext>". Existing files are
         skipped, so the script can be restarted.
 
-Run: python code/01b2_era5_t2m_grid_download.py [--years 2019] [--masks-only]
+Run: python code/1_download/13_era5_t2m_grid.py [--years 2019] [--masks-only]
 """
 
 import argparse

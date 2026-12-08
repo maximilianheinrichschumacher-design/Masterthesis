@@ -17,16 +17,16 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 
 | Section | Decision | Code | Status |
 |---|---|---|---|
-| 3.1 Outcome | Daily CI = ENTSO-E generation × Ember lifecycle factors | `01c_entsoe_download.py` → `01g_...` (daily CI) | ✅ download running / 🔨 CI |
+| 3.1 Outcome | Daily CI = ENTSO-E generation × Ember lifecycle factors | `1_download/14_entsoe_generation.py` → `01g_...` (daily CI) | ✅ download running / 🔨 CI |
 | 3.1 Mapping | ENTSO-E types → Ember categories | `01g_...` | 🔨 open decision 1 |
-| 3.2 G_i | Pre-war gas share of generation, Eurostat nrg_bal_peh, 2017–19 | `02_build_panel.R` §4.1, `build_country_vars()` | ✅ |
-| 3.2 Cap_i | All fossil capacity dirtier than gas / total capacity, 2017–19 | `02_build_panel.R` §1.5, §5.2 | 🔨 add oil-only + peat-only; fill GBR, CHE |
-| 3.3 E_i | RU_i × G_i, gas network solve with storage | `01_gas_origin_flows.R` (`solve_network()`, `solve_months()`) | ✅ |
-| 3.4 Prices | TTF, API2, EUA daily, carry-forward, ECB USD/EUR | `01e_prices.R` (`read_investing()`) | ✅ |
-| 3.4 ρ | Eurostat electricity-only plants, else L&K country, else L&K mean | `01d_efficiency.R` (`pick_rho()`) | ✅ |
-| 3.4 MC, switch, spread | MC_f = (p_f + η_f p_EUA)/ρ_f | `01f_marginal_costs.R` | ✅ |
-| 3.5 Wind, solar | Daily capacity factors, C3S ADM0 | `01b_era5_download.py` | ✅ downloaded |
-| 3.5 Degree days | C3S definition rebuilt daily from gridded t2m + C3S pop weights | `01b2_era5_t2m_grid_download.py` → R step | ✅ download running / 🔨 R |
+| 3.2 G_i | Pre-war gas share of generation, Eurostat nrg_bal_peh, 2017–19 | `2_build/22_monthly_panel.R` §4.1, `build_country_vars()` | ✅ |
+| 3.2 Cap_i | All fossil capacity dirtier than gas / total capacity, 2017–19 | `2_build/22_monthly_panel.R` §1.5, §5.2 | 🔨 add oil-only + peat-only; fill GBR, CHE |
+| 3.3 E_i | RU_i × G_i, gas network solve with storage | `2_build/21_gas_network.R` (`solve_network()`, `solve_months()`) | ✅ |
+| 3.4 Prices | TTF, API2, EUA daily, carry-forward, ECB USD/EUR | `2_build/24_prices.R` (`read_investing()`) | ✅ |
+| 3.4 ρ | Eurostat electricity-only plants, else L&K country, else L&K mean | `2_build/23_efficiency.R` (`pick_rho()`) | ✅ |
+| 3.4 MC, switch, spread | MC_f = (p_f + η_f p_EUA)/ρ_f | `2_build/25_marginal_costs.R` | ✅ |
+| 3.5 Wind, solar | Daily capacity factors, C3S ADM0 | `1_download/12_era5_download.py` | ✅ downloaded |
+| 3.5 Degree days | C3S definition rebuilt daily from gridded t2m + C3S pop weights | `1_download/13_era5_t2m_grid.py` → R step | ✅ download running / 🔨 R |
 | 3.5 Hydro | Monthly IWP value on every day of the month | daily weather script | 🔨 |
 | 3.6 Daily panel | country × day, all of the above | `02b_build_daily_panel.R` | 🔨 |
 | 4.1 Main design | Spec A: G × Cap × crisis | estimation script | 🔨 (14–18 Dec) |
@@ -43,18 +43,18 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 - **Decision**: daily closing prices of the ICE Dutch TTF front-month future (EUR/MWh), the API2 CIF ARA front-month coal future MTFc1 (USD/t) and EU emission allowances (EUR/t), from investing.com, 2015–2025.
 - **Why**: identical to Liebensteiner & Kimani (2026), so the mechanism step is directly comparable; TTF is the European gas benchmark and API2 the coal benchmark for north-west Europe.
 - **Source**: L&K (2026), Section 3.2.
-- **Code**: ✅ `01e_prices.R` → `data/processed/prices_daily.rds`.
+- **Code**: ✅ `2_build/24_prices.R` → `data/processed/prices_daily.rds`.
 - **Checks to mention**: no duplicates; gaps only on weekends and holidays; API2 about 250 trading days per year, TTF and EUA about 257.
 
 ### Days without a price
 - **Decision**: the last close is carried forward, each series separately; carried days are flagged (`*_filled`). Robustness: trading days only.
 - **Why**: power is produced every day; L&K do not document their handling, but their observation count (19,363 for 6 countries, 2015–2023) shows they use all calendar days.
-- **Code**: ✅ `01e_prices.R`.
+- **Code**: ✅ `2_build/24_prices.R`.
 
 ### Exchange rate
 - **Decision**: API2 in EUR/t = USD/t ÷ ECB euro reference rate (USD per EUR) on the same day, carried forward on days without a fixing.
 - **Source**: ECB reference rates (series EXR.D.USD.EUR.SP00.A), downloaded 7 Dec 2026.
-- **Code**: ✅ `01e_prices.R`.
+- **Code**: ✅ `2_build/24_prices.R`.
 
 ### Marginal-cost formula
 - **Equation**: MC_{f,i,t} = (p_{f,t} + η_f · p^{EUA}_t) / ρ_{f,i}, in EUR/MWh_el, f ∈ {gas, hard coal}.
@@ -64,7 +64,7 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
   - Coal heating value: 6,000 kcal/kg NAR = 6.978 MWh_th/t (Argus/McCloskey API 2 methodology). p_coal = API2 EUR/t ÷ 6.978.
   - TTF used as is (EUR/MWh). **Name as a simplification**: TTF energy is on a gross calorific value basis (Regulation (EU) 2015/703, Art. 13), η and ρ on a net basis; converting would make gas about 11 % dearer. Not converted, to follow L&K.
   - Lignite is not in the formula (as L&K): it has no market price, low fuel costs and mostly runs as base load. It stays in the outcome. Note for the text: in countries with almost no hard coal (SRB, BIH, MKD, BGR, partly CZE) the switch is a signal that coal becomes cheap relative to gas rather than an exact switching point.
-- **Code**: ✅ `01f_marginal_costs.R` → `data/processed/mc_daily.rds` (columns `gas_dearer`, `spread`).
+- **Code**: ✅ `2_build/25_marginal_costs.R` → `data/processed/mc_daily.rds` (columns `gas_dearer`, `spread`).
 
 ### Efficiencies ρ
 - **Decision**: one fixed value per country and fuel, mean 2017–19:
@@ -73,7 +73,7 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
   3. Else the mean of the six L&K countries.
 - **Why**: electricity-only plants so that CHP heat does not distort ρ; pre-war values so the crisis dispatch (part load) is not in ρ. **Name**: the 50 % / 1 TWh thresholds are our own choice; robustness with 25 % / 75 % and the L&K mean for all countries.
 - **Rejected (one sentence each)**: rebuilding Platts plant data (1–2 days for little gain); backing ρ out of Ember factors (no relation for gas, correlation −0.17).
-- **Code**: ✅ `01d_efficiency.R` (`pick_rho()`), check `code/checks/check_eurostat_efficiency.R`, table `output/tables/checks/efficiency.csv`.
+- **Code**: ✅ `2_build/23_efficiency.R` (`pick_rho()`), check `code/checks/check_eurostat_efficiency.R`, table `output/tables/checks/efficiency.csv`.
 - **Numbers**: which countries use which rule (from `efficiency.csv`); comparison with L&K Table A2 for the six overlap countries.
 
 ### Switch and spread
@@ -88,7 +88,7 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 - **Why**: the outcome is carbon intensity, not coal generation. Every switch from gas to a dirtier fuel raises it, so oil shale (EST), peat (FIN, IRL) and oil (islands) count too. This is deliberately broader than L&K (2026, Section 3.1), who count only hard coal and lignite because their outcome is coal generation.
 - **Name**: multi-fuel units that can also burn gas sit on both sides; kept, since switching inside one plant is also switching.
 - **Sample**: all 35 countries (L&K select 6 by an ex-ante rule; here Cap_i is a variable whose effect is estimated, not a selection criterion).
-- **Code**: 🔨 `02_build_panel.R` §1.5 (add P1000 peat-only and oil-only categories), §5.2; fill GBR and CHE (sources: ENTSO-E installed capacity 2019, DUKES, BFE).
+- **Code**: 🔨 `2_build/22_monthly_panel.R` §1.5 (add P1000 peat-only and oil-only categories), §5.2; fill GBR and CHE (sources: ENTSO-E installed capacity 2019, DUKES, BFE).
 - **Numbers**: cor(G, Cap) (was −0.39 with the old measure); countries high in both.
 
 ## 3.5 Update: daily weather
@@ -99,7 +99,7 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
   - Temperature: ERA5 daily statistics (`derived-era5-single-levels-daily-statistics`), 0.25°, UTC days, because the C3S dataset's gridded temperature is hourly and global only.
   - Why not the country temperature directly: it is an area mean, and degree days of a mean are not the mean of degree days.
   - Check: daily values summed to months vs the monthly C3S HDD/CDD.
-  - Code: ✅ `01b2_era5_t2m_grid_download.py` (running) → 🔨 R step.
+  - Code: ✅ `1_download/13_era5_t2m_grid.py` (running) → 🔨 R step.
 - **Hydro**: the monthly capacity-weighted precipitation (IWP, n-month accumulation) is assigned to each day. Why: C3S does not publish it daily on purpose ("disaggregating n-month accumulations to a daily scale would be artificial", Hydropower Conversion Models, https://confluence.ecmwf.int/x/3WYEJQ); hydro output depends on rain over past months.
 
 ---

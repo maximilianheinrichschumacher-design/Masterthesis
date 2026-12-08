@@ -375,3 +375,21 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
 - 6 Preisvariable Mechanismus: binärer Schalter 1(MC_Gas > MC_Kohle) wie
   L&K als Basis; Erweiterung: Spread in Klassen nach Quantilen (zeigt
   Schwelle und Sättigung 2022). Linearer Spread nur als Zwischenschritt.
+
+## Aufräumen und neue Ordnerstruktur (8. Dez 2026)
+- Gelöscht (in Git bis 53c30d6): code/archive, explorative Monatstests vom
+  3. Dez (Ergebnisse oben im Log), deren Ausgaben, fuel_prices_monthly_test,
+  Idee..txt (jetzt Trend-Robustheit, Entscheidung 5).
+- Monatspanel 176 -> 85 Spalten: alternative Basiszeiträume (_1519, _19),
+  Monatsfenster (gas_origin_windows.rds) sowie Exposure nach Importkonzept
+  und mit Ember-Gasanteil entfernt. Alle übrigen Spalten aller Dateien
+  identisch mit dem vorherigen Stand (geprüft). Entfallen ist damit die
+  Prüfung "2017-19 gepoolt vs. Mittel der Jahreswerte".
+- Neue Struktur: code/1_download, 2_build, 3_describe, 4_analysis, checks
+  (Zuordnung alt -> neu in README.md). 03_descriptives.R aufgeteilt in
+  31_maps (Karten), 33_country_pages, 34_russian_exposure_figures.
+  Testlauf aller Build- und Beschreibungsskripte (außer 32_pipeline_maps)
+  fehlerfrei; Daten und Tabellen unverändert.
+- ENTSO-E-Download abgeschlossen: 303 Dateien. Zweiter Durchlauf:
+  FIN 2015, GBR 2015, HUN 2018 über den Monats-Fallback (ok_monthwise),
+  SVN 2023 ok, MLT 2021 no_data.

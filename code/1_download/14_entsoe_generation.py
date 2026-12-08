@@ -1,6 +1,6 @@
 """
 Master's thesis: The Carbon Cost of Gas Dependence
-Script: 01c_entsoe_download.py
+Script: 1_download/14_entsoe_generation.py
 Purpose: Download ENTSO-E Transparency Platform "Actual Generation per
          Production Type" (document type A75, process type A16) per
          country, 2015-2024, at the original resolution (15 min / 30 min /
@@ -23,9 +23,9 @@ Output: one CSV per country and year in
   download_log.csv in the same folder.
 
 Run:
-  python code/01c_entsoe_download.py --test      # DEU, January 2019 only
-  python code/01c_entsoe_download.py             # full download
-  python code/01c_entsoe_download.py --countries DEU POL --years 2019 2020
+  python code/1_download/14_entsoe_generation.py --test      # DEU, January 2019 only
+  python code/1_download/14_entsoe_generation.py             # full download
+  python code/1_download/14_entsoe_generation.py --countries DEU POL --years 2019 2020
 """
 
 import argparse

@@ -1,9 +1,9 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 02_build_panel.R
+# Script: 2_build/22_monthly_panel.R
 # Purpose: Build the country x month estimation panel
 #
-# Input from 01_gas_origin_flows.R (run first, see run_all.R):
+# Input from 2_build/21_gas_network.R (run first, see run_all.R):
 #   gas_origin_eurostat.rds, gas_origin_flows.rds  Russian share of gas supply
 #
 # Column order of final_panel: identifiers and sample flags, main outcome
@@ -309,7 +309,7 @@ monthly <- electricity_wide |>
 #   WON: onshore wind potential, SPV: solar PV potential
 #   IWP: capacity-weighted precipitation
 # Files: Jan 2010 - Oct 2026, downloaded 23 Nov 2026 with
-# code/01b_era5_download.py. WON is for a 6 MW turbine at 135 m hub height
+# code/1_download/12_era5_download.py. WON is for a 6 MW turbine at 135 m hub height
 # (earlier files: 2.5 MW, 100 m; level about +0.1, correlation 0.975).
 
 era5_files <- list.files(path_era5,
@@ -418,7 +418,7 @@ eurostat_gen_annual <- peh_raw |>
 # Shares converted to 0-1. Kept for all available years.
 
 # ---- 5.1 Russian share of gas SUPPLY from two data sources --------------------
-# Both built in 01_gas_origin_flows.R as share of supply (imports - exports
+# Both built in 2_build/21_gas_network.R as share of supply (imports - exports
 # + production; net exporters = 0), see Data Cleaning Log Step 6:
 #   ru_sup_eurostat  Eurostat's formula on declared origins (nrg_ti_gas etc.)
 #   ru_sup_flow      physical cross-border flows (IEA Gas Trade Flows)
@@ -837,7 +837,7 @@ stopifnot(
 #      Russian imports for Latvia; known gap, Data Cleaning Log), and since
 #      19 Nov 2026 the Russian-LNG importers without a pipeline (BEL, ESP,
 #      FRA, GBR, NLD, PRT, small ITA), because ru_direct now includes
-#      Russian LNG (01_gas_origin_flows.R, section 2b).
+#      Russian LNG (2_build/21_gas_network.R, section 2b).
 final_panel |>
   filter(year %in% base_periods$main$years) |>
   group_by(iso_3_code, pipeline_ru) |>

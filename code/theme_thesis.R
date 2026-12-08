@@ -114,9 +114,9 @@ layer_invasion    <- function() geom_vline(xintercept = event_date, colour = th_
                                            linewidth = 0.4, linetype = "dashed")
 
 # ---- Output folders ------------------------------------------------------------
-# output/figures/maps          choropleth maps (03_descriptives.R, 03b_maps.R)
+# output/figures/maps          choropleth maps (3_describe/31_maps.R)
 # output/figures/descriptives  time series and scatter plots
-# output/figures/pipelines     pipeline flow maps (03d_pipeline_flow_maps.R)
+# output/figures/pipelines     pipeline flow maps (3_describe/32_pipeline_maps.R)
 # output/figures/country       country pages (appendix)
 fig_dir <- function(sub) {
   d <- file.path(dir_figures, sub)

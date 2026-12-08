@@ -1,6 +1,6 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 01_gas_origin_flows.R
+# Script: 2_build/21_gas_network.R
 # Purpose: Russian share of gas supply from PHYSICAL cross-border flows
 #          (IEA Gas Trade Flows), as an alternative to Eurostat nrg_ind_idogas.
 #          Computed per year (exposure) and per month (descriptive series
@@ -70,7 +70,7 @@
 #     Greece; section 2b, Step 13).
 #   - Missing IEA months (mainly from 2019: Russia -> Ukraine, Norway /
 #     Belgium / Germany -> Netherlands, Ukraine / Serbia -> Hungary) are
-#     filled with ENTSOG physical flows (01a_entsog_flows.R), otherwise
+#     filled with ENTSOG physical flows (1_download/11_entsog_flows.R), otherwise
 #     imputed (section 2). entsog_share, imputed_share and n_gaps (point-
 #     months still set to 0) are reported per country and period.
 #
@@ -134,7 +134,7 @@ gtf_last_month <- max(gtf_long$date)
 ################################################################################
 # Order of sources for a point x month:
 #   1. IEA value
-#   2. ENTSOG physical flow (01a_entsog_flows.R) for the mapped points.
+#   2. ENTSOG physical flow (1_download/11_entsog_flows.R) for the mapped points.
 #      GWh are converted to mcm with a factor calibrated per series on the
 #      months where both sources have values (sum IEA / sum ENTSOG). Series
 #      with fewer than 6 overlapping months use the median factor of the
@@ -223,7 +223,7 @@ gtf_long <- gtf_long |>
   select(-tb_fill, -tb_hit)
 
 # Point x month table with the source of every value (3 Dec 2026), for the
-# data-coverage table in the thesis (03f_flow_coverage.R). Values before the
+# data-coverage table in the thesis (3_describe/36_flow_coverage_tables.R). Values before the
 # route adjustments of section 2b; nothing below depends on this file.
 #   source: "iea" reported, "entsog" ENTSOG fill, "imputed" same calendar
 #   month of the two previous years, "isaccea" Negru Voda x ratio, "zero"
@@ -599,7 +599,7 @@ gas_origin_flows_monthly <- bind_rows(res) |> arrange(country, date)
 pool_m <- gas_origin_flows_monthly |> select(iso3, date, wd_mcm, pool_share)
 
 # Flows per country pair and month with their Russian content, for the
-# pipeline maps (03d_pipeline_flow_maps.R). Russian sources and Russian LNG carry
+# pipeline maps (3_describe/32_pipeline_maps.R). Russian sources and Russian LNG carry
 # 1, other non-nodes (Norway, Algeria, other LNG, Azerbaijan, ...) 0, nodes
 # the Russian share of what they export in that month. After the route
 # adjustments (2b): TurkStream to BGR appears as Russia -> Bulgaria, Kipi as
@@ -728,13 +728,13 @@ eurostat_annual_tables <- function(years) {
 es_a <- eurostat_annual_tables(flow_years)
 
 # Eurostat formula for ALL reporting countries (also those without flow
-# data, e.g. Norway, Bosnia, Malta); used in 02_build_panel.R
+# data, e.g. Norway, Bosnia, Malta); used in 2_build/22_monthly_panel.R
 gas_origin_eurostat <- eurostat_core(es_a$ti, es_a$te, es_a$pr) |>
   rename(year = time)
 
 # ---- 6.1b Descriptive annual series 2015-2025 (not used for the exposure) ----
 # Same formula over a longer horizon, only for the country figures
-# (03_descriptives.R): shows how the Eurostat-based Russian share developed
+# (3_describe/33_country_pages.R): shows how the Eurostat-based Russian share developed
 # after 2021. Separate (frozen) query, so the exposure inputs stay unchanged.
 descriptive_years <- 2015:2025
 es_long <- eurostat_annual_tables(descriptive_years)

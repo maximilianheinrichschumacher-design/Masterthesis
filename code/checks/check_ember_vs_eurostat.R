@@ -1,7 +1,7 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
 # Script: exploration/check_ember_vs_eurostat.R
-# Purpose: Step 15b (26 Nov 2026). Are the fuels that 02_build_panel.R sets
+# Purpose: Step 15b (26 Nov 2026). Are the fuels that 2_build/22_monthly_panel.R sets
 #          to 0 (Ember leaves them out) really 0? Compares Ember's annual
 #          generation by fuel with Eurostat's gross electricity production
 #          (nrg_bal_peh, GEP, GWh) for every country x year x fuel.

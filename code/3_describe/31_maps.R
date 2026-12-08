@@ -1,10 +1,10 @@
 ################################################################################
 # Master's thesis: Russian gas exposure and carbon intensity of electricity
-# Script: 03b_maps.R
+# Script: 3_describe/31_maps.R
 # Purpose: Maps comparing the two exposure measures and their ingredients
 #          (style: code/theme_thesis.R, map blocks: code/map_helpers.R)
 #
-# Input:  data/processed/final_panel.rds (02_build_panel.R)
+# Input:  data/processed/final_panel.rds (2_build/22_monthly_panel.R)
 # Output: output/figures/maps/map_ru_share_compare.pdf   flows vs Eurostat
 #         output/figures/maps/map_ru_share_diff.pdf      flows minus Eurostat
 #         output/figures/maps/map_exposure_compare.pdf   flows vs Eurostat
@@ -13,6 +13,9 @@
 #         output/figures/maps/map_ru_share_change.pdf    2023 vs 2017-2019
 #         output/figures/maps/map_ru_share_by_year.pdf   Russian share, 2015-2024
 #         output/figures/maps/map_gas_share_gen_by_year.pdf  gas in generation, 2015-2024
+#         output/figures/maps/map_exposure_flow.pdf      exposure (flows)
+#         output/figures/maps/map_ci_pre.pdf             carbon intensity 2017-2019
+#         output/figures/maps/map_ci_change_2019_2022.pdf  change 2019 -> 2022
 #
 # Exposure E_i = Russian share of gas supply x gas share of generation,
 # both 2017-2019. The two measures differ only in the Russian share
@@ -182,7 +185,7 @@ save_thesis(map_ru_change, "map_ru_share_change", width = 7.5, height = 6.2, dir
 # keep the series consistent; check 5.1 compares the two where both exist.
 #
 # Gas share of generation per year: Eurostat nrg_bal_peh (GEP, same frozen
-# query as 02_build_panel.R), Ember where Eurostat has no value (CHE).
+# query as 2_build/22_monthly_panel.R), Ember where Eurostat has no value (CHE).
 
 map_years <- 2015:2024
 
@@ -291,5 +294,77 @@ map_gas_years <- draw_map_years(
     "Source: Eurostat nrg_bal_peh (gross electricity production by fuel); Ember monthly data where Eurostat has no value (CHE; GBR from 2020).",
     "Grey: no data."), 200))
 save_thesis(map_gas_years, "map_gas_share_gen_by_year", width = 12, height = 6.0, dir = dir_maps)
+
+################################################################################
+# Overview maps: exposure, pre-war carbon intensity, change 2019 -> 2022
+# (moved here from section 1 of 03_descriptives.R on 8 Dec 2026)
+################################################################################
+
+# Country-level values for the maps (one row per country)
+ci_map_data <- panel |>
+  group_by(iso_3_code) |>
+  summarise(
+    exposure_flow = first(exposure_flow),
+    ci_pre  = mean(ci_gen[year %in% base_periods$main$years], na.rm = TRUE),
+    ci_2019 = mean(ci_gen[year == 2019], na.rm = TRUE),
+    ci_2022 = mean(ci_gen[year == 2022], na.rm = TRUE),
+    n_pre   = sum(year %in% base_periods$main$years & !is.na(ci_gen)),
+    n_2019  = sum(year == 2019 & !is.na(ci_gen)),
+    .groups = "drop"
+  ) |>
+  mutate(
+    ci_pre    = ifelse(n_pre  < 12, NA, ci_pre),     # e.g. XKX: no pre-war data
+    ci_change = ifelse(n_2019 < 12, NA, ci_2022 - ci_2019)
+  )
+
+
+################################################################################
+# 1. Maps
+################################################################################
+
+# ---- 1.1 Exposure (flow-based, main base period) -------------------------------
+# Classes chosen for the skewed distribution (median 0.03, max 0.34).
+map_exposure <- draw_map(
+  var    = "exposure_flow",
+  breaks = c(-Inf, 0, 0.02, 0.05, 0.10, 0.20, Inf),
+  labels = c("0", "0 – 0.02", "0.02 – 0.05", "0.05 – 0.10", "0.10 – 0.20", "> 0.20"),
+  pal    = th_seq_blue,
+  title  = "Exposure to Russian gas in power generation",
+  subtitle = "Russian share of gas supply × gas share of generation, 2017–2019 (flow-based)",
+  legend_title = "Exposure",
+  caption = "Sources: IEA Gas Trade Flows, ENTSOG, Eurostat, Ember. 0 = no Russian gas or no gas generation (CYP, MNE, XKX: no gas network).",
+  data   = ci_map_data
+)
+save_thesis(map_exposure, "map_exposure_flow", width = 7.5, height = 6.2, dir = dir_maps)
+
+# ---- 1.2 Carbon intensity before the war ---------------------------------------
+map_ci_pre <- draw_map(
+  var    = "ci_pre",
+  breaks = c(-Inf, 100, 200, 300, 400, 600, Inf),
+  labels = c("< 100", "100 – 200", "200 – 300", "300 – 400", "400 – 600", "> 600"),
+  pal    = th_seq_ochre,
+  title  = "Carbon intensity of electricity before the war",
+  subtitle = "Mean of monthly values, 2017–2019, gCO2e per kWh (lifecycle)",
+  legend_title = "gCO2e/kWh",
+  caption = "Source: Ember monthly electricity data. Kosovo: no data before 2022.",
+  data   = ci_map_data
+)
+save_thesis(map_ci_pre, "map_ci_pre", width = 7.5, height = 6.2, dir = dir_maps)
+
+# ---- 1.3 Change in carbon intensity, 2019 -> 2022 -------------------------------
+map_ci_change <- draw_map(
+  var    = "ci_change",
+  breaks = c(-Inf, -100, -50, -10, 10, 50, 100, Inf),
+  labels = c("< −100", "−100 to −50", "−50 to −10", "−10 to +10",
+             "+10 to +50", "+50 to +100", "> +100"),
+  pal    = th_div,
+  title  = "Change in carbon intensity, 2019 to 2022",
+  subtitle = "Annual mean 2022 minus annual mean 2019, gCO2e per kWh",
+  legend_title = "Change",
+  caption = "Source: Ember monthly electricity data. Blue = cleaner, orange = dirtier. Countries without 12 months in 2019 not shown.",
+  data   = ci_map_data
+)
+save_thesis(map_ci_change, "map_ci_change_2019_2022", width = 7.5, height = 6.2, dir = dir_maps)
+
 
 cat("Maps written.\n")

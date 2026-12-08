@@ -36,7 +36,7 @@ One step at a time. For every step: name the assumptions, give sources, wait for
 - Daily CI = Σ_f gen_f × EF_i,f / Σ_f gen_f with Ember's fixed lifecycle factors per country and fuel from `release_generation_monthly_lower.csv` (raw folder 01; semicolon-separated, decimal comma; hard coal is in a row flagged `Is aggregated source = TRUE`; factors constant over time up to rounding, e.g. DEU gas 459, DEU lignite 1052, POL hard coal 1018, ITA gas 515).
 - Mapping ENTSO-E production types → Ember categories (oil shale, peat, coal-derived gas, waste, pumped storage): follow Ember's methodology PDF in raw folder 01.
 - Validation: aggregate own daily CI to months, compare with Ember `ci_gen` per country; flag or drop poor matches.
-- Code location proposal (to confirm): new pipeline step, e.g. `code/01c_entsoe_download.py` (Python like the ERA5 step) and processing in R; raw data in `C:/Masterarbeit_Daten/08. ENTSO-E` (new folder).
+- Code location proposal (to confirm): new pipeline step, e.g. `code/1_download/14_entsoe_generation.py` (Python like the ERA5 step) and processing in R; raw data in `C:/Masterarbeit_Daten/08. ENTSO-E` (new folder).
 
 ## 4. What the user needs to do before Saturday
 

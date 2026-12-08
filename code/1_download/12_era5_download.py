@@ -1,14 +1,14 @@
 """
 Master's thesis: Russian gas exposure and carbon intensity of electricity
-Script: 01b_era5_download.py
+Script: 1_download/12_era5_download.py
 Purpose: Download the ERA5 energy indicators (Copernicus C3S, dataset
          sis-energy-global-reanalysis), per country (admin_0), 2010-2026.
          Set to DAILY resolution (1_day) on 8 Dec 2026 for the daily design:
          only wind (WON) and solar (SPV) exist daily; HDD/CDD/EDD and IWP
          are monthly only (degree days rebuilt daily in
-         01b2_era5_t2m_grid_download.py, IWP monthly value per day).
+         1_download/13_era5_t2m_grid.py, IWP monthly value per day).
          The monthly files (temporal_resolution "1_month", 23 Nov 2026)
-         feed the weather controls in 02_build_panel.R (section 3.3).
+         feed the weather controls in 2_build/22_monthly_panel.R (section 3.3).
 
 Same request as "06. Era5/Era5api.txt" (23 Nov 2026). Replaces the
 2015-2024 files downloaded in Oct/Nov 2026, so the weather controls cover
@@ -20,9 +20,9 @@ personal access token in %USERPROFILE%/.cdsapirc:
     key: <personal access token>
 
 Output: a zip in "06. Era5/download_<YYYYMMDD>/", unpacked there. The CSVs
-are moved next to the old ones only after the check in 02_build_panel.R.
+are moved next to the old ones only after the check in 2_build/22_monthly_panel.R.
 
-Run: python code/01b_era5_download.py
+Run: python code/1_download/12_era5_download.py
 """
 
 import datetime
