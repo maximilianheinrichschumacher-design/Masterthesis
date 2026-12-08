@@ -77,9 +77,11 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 | Efficiencies ρ | `2_build/23_efficiency.R` | done |
 | Daily prices + ECB | `2_build/24_prices.R` | done |
 | Marginal costs, switch, spread | `2_build/25_marginal_costs.R` | done |
-| ENTSO-E coverage table | new | next |
-| ENTSO-E → daily generation by Ember category, daily CI | new (`01g_...`) | after mapping decision |
-| Validation: daily CI → monthly vs Ember `ci_gen` | new check | after daily CI |
+| ENTSO-E coverage table | (first look 8 Dec, in chat) | done |
+| TUR from EPİAŞ, GBR from NESO (2015–2024) | `1_download/15_epias_generation.py`, `16_neso_gbr_generation.py` | done 8 Dec (TUR = Ember; GBR ~0.88 of Ember, GB only) |
+| ENTSO-E → daily generation by Ember category, daily CI | `2_build/26_daily_ci.R` | **provisional** 8 Dec (draft mapping, 'Other' → Other fossil); final after decision 1 |
+| Validation: daily CI → monthly vs Ember `ci_gen` | in `26_daily_ci.R` → `output/tables/checks/daily_ci_vs_ember.csv` | done 8 Dec: ≤ 2 g/kWh for most; NLD +154, MKD +74, ITA +46, SWE +22, AUT +15 ('Other'); CHE, CYP, XKX poor |
+| Daily country pages | `3_describe/37_daily_country_pages.R` | done 8 Dec (provisional) |
 | Daily panel: country × day with G_i, Cap_i, E_i, weather, prices, MC | new (`02b_build_daily_panel.R`) | after the above |
 
 **Next: Cap rebuild, daily weather; after ENTSO-E is complete: coverage table, mapping (decision 1), sample rule (decision 2).**

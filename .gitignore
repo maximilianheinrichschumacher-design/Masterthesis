@@ -31,3 +31,6 @@ Literature/
 
 # Local clone of the Overleaf project (used by sync_overleaf.ps1)
 .overleaf/
+
+# Provisional daily country pages (large; not for Overleaf yet)
+output/figures/country_daily/
