@@ -20,7 +20,7 @@ To settle this week:
 
 Title stays: *The Carbon Cost of Gas Dependence: Evidence from Europe's 2022 Energy Crisis*. Gas dependence now has two dimensions, and the thesis gets two empirical parts.
 
-**Why.** First tests (3 Dec, exploratory, `code/exploration/`) found no differential effect of Russian dependence (E_i × crisis) on carbon intensity. Exposed countries cut gas generation a little but did not raise coal; the most dependent systems had little coal capacity, and the gap was closed by imports and hydro. The literature effect (gas-to-coal switch, Liebensteiner & Kimani 2026) runs through the common price and coal capacity, which the month fixed effects absorb. The restructuring follows the research question (carbon cost of *gas* dependence), not the search for a significant result; the Russian results stay in the thesis.
+**Why.** First tests (3 Dec, exploratory, `code/exploration/`, deleted 8 Dec; in git history up to 53c30d6) found no differential effect of Russian dependence (E_i × crisis) on carbon intensity. Exposed countries cut gas generation a little but did not raise coal; the most dependent systems had little coal capacity, and the gap was closed by imports and hydro. The literature effect (gas-to-coal switch, Liebensteiner & Kimani 2026) runs through the common price and coal capacity, which the month fixed effects absorb. The restructuring follows the research question (carbon cost of *gas* dependence), not the search for a significant result; the Russian results stay in the thesis.
 
 **New structure of the empirical part**
 

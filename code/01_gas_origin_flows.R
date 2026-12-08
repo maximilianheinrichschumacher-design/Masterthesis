@@ -3,9 +3,8 @@
 # Script: 01_gas_origin_flows.R
 # Purpose: Russian share of gas supply from PHYSICAL cross-border flows
 #          (IEA Gas Trade Flows), as an alternative to Eurostat nrg_ind_idogas.
-#          Computed per year (exposure), per month (descriptive series over
-#          the whole panel) and per window of months (alternative exposure
-#          horizons, robustness).
+#          Computed per year (exposure) and per month (descriptive series
+#          over the whole panel). Exposure windows removed 8 Dec 2026.
 #
 # Why: Eurostat's indicator uses declared import origins and looks through
 #   only one transit country. Imports declared "not specified" count as
@@ -82,7 +81,6 @@
 # Output: data/processed/gas_origin_flows.rds          (country x year, 2015-2021)
 #         data/processed/gas_origin_flows_monthly.rds  (country x month, 2010-)
 #         data/processed/gas_origin_eurostat.rds       (Eurostat formula, annual)
-#         data/processed/gas_origin_windows.rds        (flows, per exposure window)
 #         data/processed/gas_origin_comparison.rds     (flows vs Eurostat)
 #         data/processed/gtf_point_sources.rds         (point x month, source of each value)
 ################################################################################
@@ -91,7 +89,7 @@ source("code/00_setup.R")
 library(readxl)
 
 path_gtf    <- file.path(raw_dir, "02. Gas Imports", "Export_GTF_IEA_202608.xlsx")
-flow_years  <- 2015:2021            # years for which annual shares are computed (2021: windows)
+flow_years  <- 2015:2021            # years for which annual shares are computed
 month_start <- as.Date("2010-01-01")  # first month of the monthly series (panel start)
 
 # Origins counted as Russian gas:
@@ -370,7 +368,7 @@ production <- get_eurostat_frozen("nrg_cb_gas",
             year = time, prod_mcm = values) |>
   filter(!is.na(iso3))
 
-# Monthly (nrg_cb_gasm), used for monthly values and windows
+# Monthly (nrg_cb_gasm), used for monthly values
 production_m <- get_eurostat_frozen("nrg_cb_gasm",
                              filters = list(nrg_bal = "IPRD", siec = "G3000",
                                             unit = "MIO_M3"),
@@ -569,7 +567,7 @@ solve_months <- function(dates, stor = stor_window(dates)) {
 
 
 ################################################################################
-# 5. Shares per year, per month and per exposure window
+# 5. Shares per year and per month
 ################################################################################
 
 # ---- 5.1 Monthly, solved in order (storage pools) ------------------------------
@@ -668,14 +666,6 @@ route_check <- local({
 cat("\nRoute adjustments: Russian supply share, full mixing vs adjusted\n")
 print(route_check |> mutate(across(where(is.numeric), ~ round(.x, 3))), n = 25)
 
-# ---- 5.3 Exposure windows (00_setup.R) ---------------------------------------
-window_months <- map(exposure_windows,
-                     \(w) seq(as.Date(w$from), as.Date(w$to), by = "month"))
-gas_origin_flow_windows <- imap_dfr(window_months, \(dates, w) {
-  solve_months(dates) |> mutate(window = w, .after = iso3)
-})
-
-
 ################################################################################
 # 6. Eurostat formula on the same concept (annual)
 ################################################################################
@@ -754,13 +744,8 @@ gas_origin_eurostat_long <- eurostat_core(es_long$ti, es_long$te, es_long$pr) |>
 # ---- 6.2 No monthly Eurostat version -----------------------------------------
 # The monthly tables (nrg_ti_gasm) mostly lack the partner breakdown: summed
 # over 2017-2019 they give e.g. SVK 0%, HUN 0%, POL 0.3% Russian against
-# 93%, 80%, 53% annually (checked 12 Nov 2026). Monthly values and the
-# exposure windows therefore use the flows only.
-
-gas_origin_windows <- gas_origin_flow_windows |>
-  select(iso3, window, ru_share_supply_flow, ru_share_imports_flow,
-         imputed_share, entsog_share, n_gaps) |>
-  filter(!is.na(iso3))
+# 93%, 80%, 53% annually (checked 12 Nov 2026). Monthly values therefore
+# use the flows only.
 
 
 ################################################################################
@@ -802,7 +787,7 @@ gas_origin_comparison |>
 ################################################################################
 
 # 8.1 Shares lie between 0 and 1
-for (d in list(gas_origin_flows, gas_origin_flows_monthly, gas_origin_flow_windows)) {
+for (d in list(gas_origin_flows, gas_origin_flows_monthly)) {
   for (v in c("ru_share_imports_flow", "ru_share_supply_flow")) {
     stopifnot(all(d[[v]] >= -1e-9 & d[[v]] <= 1 + 1e-9, na.rm = TRUE))
   }
@@ -821,16 +806,6 @@ setdiff(gas_origin_flows$iso3, production$iso3)
 
 # 8.5 Monthly consistency: monthly values summed to years must reproduce
 #     the annual solve where monthly and annual production agree.
-#     Annual window 2017-2019 pooled vs mean of annual shares (should be close)
-gas_origin_flow_windows |>
-  filter(window == "w1719m") |>
-  select(iso3, pooled = ru_share_supply_flow) |>
-  inner_join(gas_origin_flows |> filter(year %in% 2017:2019) |>
-               group_by(iso3) |>
-               summarise(annual_mean = mean(ru_share_supply_flow, na.rm = TRUE)),
-             by = "iso3") |>
-  summarise(cor = cor(pooled, annual_mean, use = "complete.obs"),
-            max_gap_pp = 100 * max(abs(pooled - annual_mean), na.rm = TRUE))
 
 # 8.6 Months with a missing supply share (production not reported yet)
 gas_origin_flows_monthly |>
@@ -871,6 +846,5 @@ saveRDS(gas_origin_flows,            file.path(dir_processed, "gas_origin_flows.
 saveRDS(gas_origin_flows_monthly,    file.path(dir_processed, "gas_origin_flows_monthly.rds"))
 saveRDS(gas_origin_eurostat,         file.path(dir_processed, "gas_origin_eurostat.rds"))
 saveRDS(gas_origin_eurostat_long,    file.path(dir_processed, "gas_origin_eurostat_long.rds"))
-saveRDS(gas_origin_windows,          file.path(dir_processed, "gas_origin_windows.rds"))
 saveRDS(gas_origin_comparison,       file.path(dir_processed, "gas_origin_comparison.rds"))
 saveRDS(gas_pair_flows_monthly,      file.path(dir_processed, "gas_pair_flows_monthly.rds"))

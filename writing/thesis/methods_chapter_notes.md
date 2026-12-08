@@ -73,7 +73,7 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
   3. Else the mean of the six L&K countries.
 - **Why**: electricity-only plants so that CHP heat does not distort ρ; pre-war values so the crisis dispatch (part load) is not in ρ. **Name**: the 50 % / 1 TWh thresholds are our own choice; robustness with 25 % / 75 % and the L&K mean for all countries.
 - **Rejected (one sentence each)**: rebuilding Platts plant data (1–2 days for little gain); backing ρ out of Ember factors (no relation for gas, correlation −0.17).
-- **Code**: ✅ `01d_efficiency.R` (`pick_rho()`), check `code/exploration/check_eurostat_efficiency.R`, table `output/tables/checks/efficiency.csv`.
+- **Code**: ✅ `01d_efficiency.R` (`pick_rho()`), check `code/checks/check_eurostat_efficiency.R`, table `output/tables/checks/efficiency.csv`.
 - **Numbers**: which countries use which rule (from `efficiency.csv`); comparison with L&K Table A2 for the six overlap countries.
 
 ### Switch and spread
@@ -131,7 +131,7 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 
 - **Main**: event study without trends, with a joint F-test on the pre-periods.
 - **Why name the risk**: coal countries were already decarbonising faster before 2022 (convergence; data review 26 Nov, test 3 Dec). If high-Cap countries were on a falling path, a coal comeback is masked and the effect underestimated. Pre-tests have low power (Roth 2022, "Pretest with Caution").
-- **Robustness**: (i) country-specific linear trends estimated only on Jan 2015 – Feb 2020 and extrapolated (each country against its own pre-war path; picks up the idea in `Idee..txt`); (ii) HonestDiD sensitivity bounds (Rambachan & Roth 2023).
+- **Robustness**: (i) country-specific linear trends estimated only on Jan 2015 – Feb 2020 and extrapolated (each country against its own pre-war path; picks up your earlier idea, formerly `Idee..txt`); (ii) HonestDiD sensitivity bounds (Rambachan & Roth 2023).
 - **Rule fixed in advance**: if the pre-test clearly fails, the trend version becomes the main specification.
 - **Rejected**: country trends estimated on the full sample (they absorb part of a dynamic treatment effect).
 

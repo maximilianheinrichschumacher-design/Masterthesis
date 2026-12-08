@@ -62,7 +62,7 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 6. ~~Price variable~~ decided 8 Dec: binary switch (L&K) base; spread in quantile bins as extension.
 7. ~~Part 2 frequency~~ decided 8 Dec: daily (short-run reactions hidden in the monthly panel); monthly version kept as short- vs medium-run comparison.
 8. **Instruments** JKM / Newcastle: use or leave out (not urgent).
-9. Optional idea (`Idee..txt`): counterfactual extrapolation of the pre-war decarbonisation trend; robustness or descriptive figure.
+9. ~~Idea `Idee..txt`~~ (counterfactual pre-war trend): now the trend robustness in decision 5; file deleted 8 Dec (in git 53c30d6).
 10. Optional idea (8 Dec): event study around country-specific, dated Russian supply cuts in 2022 (POL/BGR, FIN/NLD/DNK, Nord Stream 1 cuts and stop). Check literature and source the dates first; decide later whether it fits.
 
 ## 5. Data build: steps

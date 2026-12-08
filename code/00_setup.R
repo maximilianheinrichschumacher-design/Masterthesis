@@ -46,24 +46,12 @@ for (d in c(dir_processed, dir_figures, dir_tables)) {
 # the data, so extended periods remain available for robustness.
 main_period_years <- 2015:2024
 
-# Base periods for the pre-war variables (see 02_build_panel.R section 6).
-# Main specification first; the others are robustness variants.
+# Base period for the pre-war variables (see 02_build_panel.R section 6).
+# Alternative base periods (2015-19, 2019) and monthly exposure windows were
+# removed on 8 Dec 2026 (unused in the daily design; in git up to 53c30d6).
+# A variant can be added again as another list element with its own suffix.
 base_periods <- list(
-  main  = list(years = 2017:2019, suffix = ""),
-  b1519 = list(years = 2015:2019, suffix = "_1519"),
-  b19   = list(years = 2019,      suffix = "_19")
-)
-
-# Alternative exposure horizons built from MONTHLY gas data (robustness).
-# Russian share and gas share of generation are both computed over the
-# window: flows (and Eurostat imports) are summed over the months first,
-# then the network is solved once (01_gas_origin_flows.R section 6,
-# 02_build_panel.R section 6.2). The suffix is appended to the variables.
-exposure_windows <- list(
-  w1719m = list(from = "2017-01-01", to = "2019-12-01", suffix = "_w1719m"), # main base period, pooled monthly (check)
-  w1921  = list(from = "2019-01-01", to = "2021-12-01", suffix = "_w1921"),  # three years before the war, incl. Covid
-  w21    = list(from = "2021-01-01", to = "2021-12-01", suffix = "_w21"),    # last full pre-war year
-  w12m   = list(from = "2021-02-01", to = "2022-01-01", suffix = "_w12m")    # 12 months before the invasion
+  main  = list(years = 2017:2019, suffix = "")
 )
 
 # Countries excluded as directly affected by the war (ISO-3)

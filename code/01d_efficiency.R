@@ -29,7 +29,7 @@
 #         data/processed/final_panel.rds (country list)
 # Output: data/processed/efficiency.rds          country x fuel
 #         output/tables/checks/efficiency.csv     same, for reading
-# Check:  code/exploration/check_eurostat_efficiency.R (same queries)
+# Check:  code/checks/check_eurostat_efficiency.R (same queries)
 ################################################################################
 
 source("code/00_setup.R")
