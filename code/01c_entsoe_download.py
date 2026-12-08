@@ -80,16 +80,49 @@ def flatten_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def query_by_month(client, code, start, end) -> pd.DataFrame:
+    """Fallback: query month by month, give every month 'type|kind'
+    columns (flat columns are generation, i.e. 'Actual Aggregated'),
+    then concatenate. Months without data are skipped."""
+    parts = []
+    for m_start in pd.date_range(start, end, freq="MS", inclusive="left"):
+        m_end = min(m_start + pd.offsets.MonthBegin(1), end)
+        try:
+            d = client.query_generation(code, start=m_start, end=m_end,
+                                        psr_type=None)
+        except NoMatchingDataError:
+            continue
+        if isinstance(d.columns, pd.MultiIndex):
+            d = flatten_columns(d)
+        else:
+            d.columns = [f"{c}|Actual Aggregated" for c in d.columns]
+        parts.append(d)
+        time.sleep(PAUSE_S)
+    if not parts:
+        raise NoMatchingDataError
+    df = pd.concat(parts).sort_index()
+    return df[~df.index.duplicated(keep="first")]
+
+
 def log(rows: list[dict]) -> None:
     out = pd.DataFrame(rows)
     out.to_csv(LOG_FILE, mode="a", header=not LOG_FILE.exists(), index=False)
 
 
 def download(client, iso3, code, start, end, out_file) -> dict:
+    status = "ok"
     entry = {"iso3": iso3, "code": code, "start": start.date(),
              "end": end.date(), "time": datetime.datetime.now().isoformat()}
     try:
-        df = client.query_generation(code, start=start, end=end, psr_type=None)
+        try:
+            df = client.query_generation(code, start=start, end=end,
+                                         psr_type=None)
+        except NotImplementedError:
+            # entsoe-py splits the year into months and fails to concat when
+            # some months have MultiIndex columns (generation + consumption)
+            # and others flat ones (8 Dec 2026: FIN 2015, GBR 2015, HUN 2018)
+            df = query_by_month(client, code, start, end)
+            status = "ok_monthwise"
     except NoMatchingDataError:
         return {**entry, "status": "no_data", "rows": 0}
     except Exception as e:  # network errors, unknown area codes, ...
@@ -99,7 +132,7 @@ def download(client, iso3, code, start, end, out_file) -> dict:
     df.index = df.index.tz_convert("UTC")
     df.index.name = "time_utc"
     df.to_csv(out_file)
-    return {**entry, "status": "ok", "rows": len(df),
+    return {**entry, "status": status, "rows": len(df),
             "n_types": df.shape[1]}
 
 

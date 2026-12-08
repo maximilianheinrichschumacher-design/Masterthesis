@@ -2,8 +2,13 @@
 Master's thesis: Russian gas exposure and carbon intensity of electricity
 Script: 01b_era5_download.py
 Purpose: Download the ERA5 energy indicators (Copernicus C3S, dataset
-         sis-energy-global-reanalysis), monthly, per country (admin_0),
-         2010-2026, for the weather controls in 02_build_panel.R (section 3.3).
+         sis-energy-global-reanalysis), per country (admin_0), 2010-2026.
+         Set to DAILY resolution (1_day) on 8 Dec 2026 for the daily design:
+         only wind (WON) and solar (SPV) exist daily; HDD/CDD/EDD and IWP
+         are monthly only (degree days rebuilt daily in
+         01b2_era5_t2m_grid_download.py, IWP monthly value per day).
+         The monthly files (temporal_resolution "1_month", 23 Nov 2026)
+         feed the weather controls in 02_build_panel.R (section 3.3).
 
 Same request as "06. Era5/Era5api.txt" (23 Nov 2026). Replaces the
 2015-2024 files downloaded in Oct/Nov 2026, so the weather controls cover
@@ -35,7 +40,7 @@ request = {
     "spatial_coverage": "global",
     "technological_specification": ["ic6hh135e"],
     "spatial_resolution": ["admin_0"],
-    "temporal_resolution": ["1_month"],
+    "temporal_resolution": ["1_day"],
     "year": [str(y) for y in range(2010, 2027)],
     "month": [f"{m:02d}" for m in range(1, 13)],
     "version": "1_00",

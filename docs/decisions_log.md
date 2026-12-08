@@ -290,3 +290,88 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
 - Hinweis für Schritt 2: Länder ohne Kohle/Gas (Cap_i bzw. G_i = 0) sind
   Vergleichsgruppe, haben 2022 aber eigene Schocks (FRA Kernkraft, Dürre
   und Wasserkraft); Umgang damit in Schritt 2 entscheiden.
+
+## Frequenz Teil 2: Russische Abhängigkeit (8. Dez 2026)
+- Entscheidung 7: Teil 2 (E_i über den Preis hinaus) täglich, wie das
+  Hauptdesign. Grund: Mittelfristige Anpassung (Speicher, Umleitung, LNG)
+  kann eine kurzfristige Reaktion auf die russische Exposition im
+  Monatspanel verdecken (Test 3. Dez: kein CI-Effekt monatlich, Gasanteil
+  sinkt v. a. Q2-Q3 2022). Passt zum Titel ("Evidence from Europe's 2022
+  Energy Crisis"). Die monatliche Version bleibt als Vergleich kurze vs.
+  mittlere Frist.
+- Idee notiert (nicht entschieden): Event-Study um länderspezifische,
+  datierte russische Lieferstopps 2022 (z. B. POL/BGR, FIN/NLD/DNK, Nord
+  Stream 1 Drosselung und Stopp). Preisschock liegt in den Tages-FE, der
+  Lieferstopp trifft nur bestimmte Länder an bestimmten Tagen. Vorher:
+  Literatur prüfen, Daten der Stopps aus Quellen belegen. Später
+  entscheiden, ob es in die Arbeit passt.
+
+## Entscheidung 4 (Teil): Cap_i und Stichprobe (8. Dez 2026)
+- Cap_i = Kapazität aller fossilen Alternativen, die CO2-intensiver als Gas
+  sind: Steinkohle, Braunkohle, Ölschiefer, Torf, Öl (inkl. reiner Torf-
+  und Ölkraftwerke) plus die Mehrstoffkategorien, die feste Brennstoffe
+  verbrennen können (Eurostat nrg_inf_epc, wie bisher). Grund: Outcome ist
+  die CO2-Intensität, nicht die Kohleerzeugung (L&K); jeder Umstieg von Gas
+  auf einen schmutzigeren Brennstoff erhöht sie. Eigene Definition, bewusst
+  breiter als L&K 2026 (Abschnitt 3.1: nur Stein- und Braunkohle).
+  Ersetzt die Regel vom 11.11.2026 (Torf-only nicht gezählt).
+- Hinweis: Mehrstoffanlagen fest/Gas können auch Gas verbrennen und stehen
+  so auf beiden Seiten; bleibt drin (Umstieg innerhalb der Anlage), in der
+  Arbeit nennen.
+- Stichprobe möglichst groß: alle 35 Länder im Hauptdesign. ESP, PRT, GRC
+  (Gaspreisdeckel 2022, Grund für den Ausschluss bei L&K) bleiben drin;
+  Ausschluss nur als Robustheit.
+- Aufgabe: Cap für GBR und CHE füllen (keine Eurostat-Werte; Quellen
+  ENTSO-E installierte Leistung 2019, DUKES, BFE).
+- Nenner (8. Dez entschieden): Anteil an der Gesamtkapazität (wie bisher).
+- Noch offen: Spezifikation (Vorschlag A stetig G × Cap × Krise als
+  Hauptspezifikation, C Gruppenregel nach L&K-Logik mit eigenem Cap als
+  Robustheit).
+
+## Wetter auf Tagesbasis (8. Dez 2026)
+- Tagesdownload sis-energy-global-reanalysis (ADM0, 1_day) liefert nur
+  Wind (WON) und Solar (SPV); HDD, CDD, EDD und IWP gibt es nicht täglich.
+- Gradtage: C3S-Definition auf Tagesbasis selbst nachbauen. Quelle: C3S
+  Product User Guide, "Electricity and Energy Demand Models" 2.1
+  (https://confluence.ecmwf.int/x/rGYEJQ): HDD = 18 - T wenn T < 15 °C,
+  CDD = T - 21 wenn T >= 24 °C, T = tägliche 2m-Mitteltemperatur je
+  Gitterzelle, dann bevölkerungsgewichtet zum Land (C3S-Gewichte und
+  -Masken aus demselben Datensatz). Grund: die ADM0-Temperatur ist ein
+  Flächenmittel, Gradtage aus dem Landesmittel wären ein anderes Maß.
+  Prüfung: Tageswerte zum Monat summiert vs. monatliche C3S-HDD/CDD im
+  Panel. Gradtage aus der ADM0-Temperatur ggf. als Robustheit.
+- Niederschlag/Wasserkraft: monatlicher IWP-Wert (n-Monats-Summe, nach
+  Wasserkraftleistung gewichtet) wird jedem Tag des Monats zugewiesen.
+  Grund: C3S liefert IWP bewusst nicht täglich ("disaggregating n-month
+  accumulations to a daily scale would be artificial", Hydropower
+  Conversion Models, https://confluence.ecmwf.int/x/3WYEJQ); Wasserkraft
+  hängt am Niederschlag der letzten Monate.
+- Wind und Solar: tägliche Kapazitätsfaktoren (ADM0, ic6hh135e), Download
+  vom 8. Dez (202 Monate, Jan 2010 - Okt 2026).
+
+## Tägliche russische Gasflüsse als Identifikation (8. Dez 2026)
+- Geprüft: Shift-Share aus festen Routenanteilen vor dem Krieg (Nord
+  Stream, Yamal, Ukraine, TurkStream, LNG) × tägliche Routenflüsse
+  (ENTSO-G, API nur letzte 5 Jahre, also ab ca. Dez 2021).
+- Entscheidung: NICHT bauen. Umbau der Netzwerkrechnung nach Routen und
+  neuer Flussdownload sind unverhältnismäßig für den Zeitplan. Fokus auf
+  die Umsetzung der bisherigen Schritte. Teil 2 bleibt E_i × Krise
+  (täglich). Ggf. als Ausblick/Limitation nennen.
+
+## Entscheidungen 4b, 5, 6 (8. Dez 2026, als Paket)
+- 4b Spezifikation Hauptdesign: Option A, stetig mit Dreifach-Interaktion
+  CI_it = a_t + g_i,m + b1 G_i K_t + b2 Cap_i K_t + b3 G_i Cap_i K_t
+  + Wetter + e; G und Cap am Mittelwert zentriert; b3 = Umstiegskanal.
+  Robustheit: Option C (Dummy Umstiegsland = G und Cap über dem Median,
+  Schwellen variiert). Option B (ohne Interaktion) nur als Zwischenspalte.
+  Literatur zur stetigen Behandlung (Callaway, Goodman-Bacon & Sant'Anna)
+  für die Methodik noch lesen.
+- 5 Trends: Haupt = Event-Study ohne Trends mit Vortest (gemeinsamer
+  F-Test der Vorperioden). Robustheit: länderspezifische lineare Trends,
+  nur auf Jan 2015 - Feb 2020 geschätzt und fortgeschrieben (greift die
+  Idee aus Idee..txt auf), sowie HonestDiD (Rambachan & Roth 2023).
+  Regel vorab: Fällt der Vortest klar durch, wird die Trendvariante
+  Hauptspezifikation. Hinweis Roth (2022): Vortests haben wenig Power.
+- 6 Preisvariable Mechanismus: binärer Schalter 1(MC_Gas > MC_Kohle) wie
+  L&K als Basis; Erweiterung: Spread in Klassen nach Quantilen (zeigt
+  Schwelle und Sättigung 2022). Linearer Spread nur als Zwischenschritt.
