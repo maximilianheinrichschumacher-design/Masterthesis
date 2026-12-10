@@ -7,8 +7,8 @@
 #          (ochre dots, check). Panels sorted by the pre-war gas share of
 #          generation G_i (highest first); y axis per country, from 0.
 #
-# PROVISIONAL (8 Dec 2026): draft ENTSO-E -> Ember mapping ("Other" ->
-# Other fossil), see 26_daily_ci.R.
+# Mapping: decision 1 (10 Dec 2026), ENTSO-E "Other" as Ember allocates it,
+# see 26_daily_ci.R.
 #
 # Input:  data/processed/daily_ci.rds, daily_ci_check_monthly.rds,
 #         final_panel.rds (G_i, country names)
@@ -68,7 +68,7 @@ p <- ggplot(d, aes(date)) +
   labs(title = "Carbon intensity of electricity generation, daily, 2015–2024",
        subtitle = paste("gCO2e/kWh. Grey: daily; black: 30-day centred mean; ochre dots: Ember monthly.",
                         "Countries sorted by gas share of generation 2017–2019 (G). Own y axis per country."),
-       caption = paste("PROVISIONAL: ENTSO-E 'Other' counted as Other fossil (draft mapping; too high for NLD, ITA, MKD, SWE, AUT).",
+       caption = paste("ENTSO-E 'Other' allocated as Ember does (ITA gas, SWE bioenergy, NLD split, else other fossil).",
                        "Shaded: 2017–2019. Dashed: invasion (Feb 2022). Days in UTC.",
                        "Sources: ENTSO-E (TUR: EPİAŞ; GBR: NESO), Ember emission factors."),
        x = NULL, y = NULL) +

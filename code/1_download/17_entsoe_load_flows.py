@@ -87,17 +87,38 @@ def out_path(kind, iso3, year):
     return DIRS[kind] / f"{iso3}_{year}.csv"
 
 
+def by_month(fetch, start, end):
+    """Query month by month and concatenate (10 Dec 2026: year-long
+    requests got HTTP 599 time-outs from the server and hung in the
+    library's 60-second retries; 14_entsoe_generation.py also queries
+    by month). Months without data are skipped."""
+    parts = []
+    for m_start in pd.date_range(start, end, freq="MS", inclusive="left"):
+        m_end = min(m_start + pd.offsets.MonthBegin(1), end)
+        try:
+            parts.append(fetch(m_start, m_end))
+        except NoMatchingDataError:
+            pass
+        time.sleep(gen.PAUSE_S)
+    if not parts:
+        raise NoMatchingDataError
+    out = pd.concat(parts).sort_index()
+    return out[~out.index.duplicated(keep="first")]
+
+
 def query(client, kind, code, start, end):
     if kind == "load":
-        return client.query_load(code, start=start, end=end)
+        return by_month(lambda s, e: client.query_load(code, start=s, end=e),
+                        start, end)
     cols = {}
     for n in NEIGH.get(code, []):
         for name, a, b in ((f"import_{n}", n, code), (f"export_{n}", code, n)):
             try:
-                cols[name] = client.query_crossborder_flows(a, b, start=start, end=end)
+                cols[name] = by_month(
+                    lambda s, e: client.query_crossborder_flows(a, b, start=s, end=e),
+                    start, end)
             except NoMatchingDataError:
                 pass
-            time.sleep(gen.PAUSE_S)
     if not cols:
         raise NoMatchingDataError
     return pd.DataFrame(cols)

@@ -1,0 +1,56 @@
+################################################################################
+# Master's thesis: The Carbon Cost of Gas Dependence
+# Script: 2_build/28_daily_panel.R
+# Purpose: Daily panel, country x day, 2015-2024: joins
+#            daily CI and generation totals   26_daily_ci.R      (PROVISIONAL:
+#                                             draft ENTSO-E -> Ember mapping)
+#            daily weather                    27_weather_daily.R
+#            prices, marginal costs, switch   25_marginal_costs.R
+#            country variables (G_i, Cap_i, E_i, pre-war shares)
+#                                             22_monthly_panel.R (country_vars)
+#          Joins only. Not in here yet (open decisions, thesis_outline.md):
+#            - sample rule for the daily data (decision 2)
+#            - crisis indicator / event time (specification step)
+#            - Cap_i is the current version (rebuild with oil-only and
+#              peat-only plants, GBR and CHE pending)
+#
+# Base: daily_ci (one row per country and UTC day with ENTSO-E data).
+# Output: data/processed/daily_panel.rds
+################################################################################
+
+source("code/00_setup.R")
+
+daily_ci      <- readRDS(file.path(dir_processed, "daily_ci.rds"))
+weather_daily <- readRDS(file.path(dir_processed, "weather_daily.rds"))
+mc_daily      <- readRDS(file.path(dir_processed, "mc_daily.rds"))
+country_vars  <- readRDS(file.path(dir_processed, "country_vars.rds"))
+
+key <- c("iso_3_code", "date")
+for (d in list(daily_ci, weather_daily, mc_daily)) stopifnot(!anyDuplicated(d[, key]))
+stopifnot(!anyDuplicated(country_vars$iso_3_code))
+
+daily_panel <- daily_ci |>
+  left_join(weather_daily, by = key) |>
+  left_join(mc_daily,      by = key) |>
+  left_join(country_vars,  by = "iso_3_code") |>
+  mutate(year = year(date), month = month(date), .after = date) |>
+  arrange(iso_3_code, date)
+
+stopifnot(nrow(daily_panel) == nrow(daily_ci))
+
+
+# ---- Checks: what did not match -----------------------------------------------
+match_check <- daily_panel |>
+  group_by(iso_3_code) |>
+  summarise(days          = n(),
+            first         = min(date),
+            last          = max(date),
+            no_weather    = sum(is.na(hdd)),
+            no_wind_solar = sum(is.na(wind_pot)),
+            no_precip     = sum(is.na(precip)),
+            no_mc         = sum(is.na(mc_gas)),
+            no_country_vars = sum(is.na(gas_share_gen_pre)),
+            .groups = "drop")
+print(match_check, n = Inf)
+
+saveRDS(daily_panel, file.path(dir_processed, "daily_panel.rds"))

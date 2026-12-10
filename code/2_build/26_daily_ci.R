@@ -10,10 +10,12 @@
 #          with Ember's lifecycle emission factor EF per country, month and
 #          source (decision 7 Dec 2026: daily CI from ENTSO-E x Ember factors).
 #
-# PROVISIONAL (8 Dec 2026): uses the DRAFT mapping in
-#   docs/planning/entsoe_ember_mapping_draft.md, with ENTSO-E "Other" ->
-#   Other fossil (option a) and "Other renewable" -> Other renewables.
-#   Decision 1 is not taken yet; change map_type below once it is.
+# Mapping (decision 1, 10 Dec 2026; docs/planning/entsoe_ember_mapping_draft.md):
+#   ENTSO-E "Other" follows Ember's own allocation, read off the 2017-19 gap
+#   between Ember and ENTSO-E per fuel (section 3): ITA -> Gas, SWE ->
+#   Bioenergy, NLD split over the fuels where ENTSO-E falls short of Ember
+#   (shares computed below), all others -> Other fossil.
+#   "Other renewable" -> Other renewables (matches Ember exactly).
 # OPEN: the day is the UTC calendar day (not local time).
 #
 # Steps
@@ -59,8 +61,8 @@ map_type <- c(
   "Fossil Peat"                     = "Other fossil",   # inferred from Ember data (FIN, IRL)
   "Geothermal"                      = "Other renewables",
   "Marine"                          = "Other renewables",
-  "Other renewable"                 = "Other renewables",  # OPEN (draft)
-  "Other"                           = "Other fossil"       # OPEN (draft, option a)
+  "Other renewable"                 = "Other renewables",  # matches Ember (10 Dec)
+  "Other"                           = "Other fossil"       # default; ITA, SWE, NLD in section 3
 )
 excluded_types <- c("Hydro Pumped Storage", "Energy storage")
 
@@ -129,11 +131,65 @@ if (length(unmapped)) stop("Unmapped generation types: ", paste(unmapped, collap
 ################################################################################
 # A day can appear in two files (year boundary in UTC); sum within file
 # first, then keep the largest coverage per country-day-type.
-daily_generation <- daily_types |>
+#
+# ENTSO-E "Other" (decision 1, 10 Dec 2026): Ember allocates it country by
+# country. Evidence, annual means 2017-19: ITA "Other" 55.0 TWh = Ember gas
+# minus ENTSO-E gas; SWE 8.5 TWh = the bioenergy gap; BEL, SVK, LVA, LTU,
+# HUN, SRB = the other-fossil gap. NLD (Ember uses CBS): "Other" is split
+# over gas, coal, bioenergy, other fossil and other renewables in
+# proportion to the positive gaps below.
+other_fixed <- c("ITA" = "Gas", "SWE" = "Bioenergy")
+gap_years   <- 2017:2019
+
+ember_gen_y <- read_delim(path_ember, delim = ";",
+                          locale = locale(decimal_mark = ",", grouping_mark = "."),
+                          show_col_types = FALSE) |>
+  janitor::clean_names() |>
+  filter(iso_3_code == "NLD", year(dmy(date)) %in% gap_years,
+         electricity_source %in% c("Coal", "Gas", "Bioenergy", "Other fossil",
+                                   "Other renewables", "Hydro", "Nuclear",
+                                   "Solar", "Wind")) |>
+  group_by(category = electricity_source) |>
+  summarise(ember = sum(generation_t_wh), .groups = "drop")
+nld_split <- daily_types |>
+  filter(iso_3_code == "NLD", year(date) %in% gap_years,
+         !type %in% c(excluded_types, "Other")) |>
+  mutate(category = recode(map_type[type], "Hard coal" = "Coal", "Lignite" = "Coal",
+                           "Onshore wind" = "Wind", "Offshore wind" = "Wind")) |>
+  group_by(category) |>
+  summarise(entsoe = sum(mwh) / 1e6, .groups = "drop") |>
+  right_join(ember_gen_y, by = "category") |>
+  # Only the thermal and other categories "Other" can stand for; ENTSO-E's
+  # shortfall in solar and wind is small-scale capacity it does not record
+  filter(category %in% c("Coal", "Gas", "Bioenergy", "Other fossil", "Other renewables")) |>
+  mutate(gap = pmax(ember - coalesce(entsoe, 0), 0),
+         share = gap / sum(gap),
+         category = recode(category, "Coal" = "Hard coal")) |>   # NLD coal = hard coal
+  filter(share > 0) |>
+  select(category, share)
+print(nld_split)
+stopifnot(abs(sum(nld_split$share) - 1) < 1e-9)
+
+daily_mapped <- daily_types |>
   filter(!type %in% excluded_types) |>
-  mutate(category = map_type[type]) |>
+  mutate(category = case_when(
+    type == "Other" & iso_3_code %in% names(other_fixed) ~ other_fixed[iso_3_code],
+    TRUE ~ map_type[type]))
+daily_mapped <- bind_rows(
+  daily_mapped |> filter(!(type == "Other" & iso_3_code == "NLD")),
+  daily_mapped |> filter(type == "Other", iso_3_code == "NLD") |>
+    select(-category) |>
+    cross_join(nld_split) |>
+    mutate(mwh = mwh * share) |>
+    select(-share))
+
+daily_generation <- daily_mapped |>
   group_by(iso_3_code, date, category) |>
   summarise(twh = sum(mwh) / 1e6, .groups = "drop")
+
+# Check: mapping keeps total generation unchanged
+stopifnot(abs(sum(daily_generation$twh) -
+              sum(daily_types$mwh[!daily_types$type %in% excluded_types]) / 1e6) < 1e-6)
 
 coverage <- daily_types |>
   group_by(iso_3_code, date) |>

@@ -5,8 +5,8 @@
 #          plus an overview of the monthly check against Ember.
 #          Style: code/theme_thesis.R.
 #
-# PROVISIONAL (8 Dec 2026): the daily CI uses the draft ENTSO-E -> Ember
-# mapping (ENTSO-E "Other" -> Other fossil), see 26_daily_ci.R.
+# Mapping: decision 1 (10 Dec 2026), ENTSO-E "Other" as Ember allocates it,
+# see 26_daily_ci.R.
 #
 # Page panels
 #   A  daily CI (grey), 30-day centred mean (black), Ember monthly CI (ochre)
@@ -149,7 +149,7 @@ country_page <- function(iso) {
     plot_layout(heights = c(1, 1, 1)) +
     plot_annotation(
       title = title, subtitle = sub,
-      caption = paste("PROVISIONAL: ENTSO-E 'Other' counted as Other fossil (draft mapping).",
+      caption = paste("ENTSO-E 'Other' allocated as Ember does (ITA gas, SWE bioenergy, NLD split, else other fossil).",
                       "Shaded: 2017–2019. Dashed: invasion (Feb 2022). Days in UTC.",
                       "Sources: ENTSO-E (TUR: EPİAŞ; GBR: NESO), Ember emission factors."),
       theme = theme_thesis() + theme(plot.title = element_text(size = 16, face = "bold"),

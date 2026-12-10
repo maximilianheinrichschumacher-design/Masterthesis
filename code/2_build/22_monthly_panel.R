@@ -151,6 +151,7 @@ capacity <- get_eurostat_frozen(
       "SF_G3000",     # multi-fuel: solid fuels + natural gas
       "SF_LF_G3000",  # multi-fuel: solid + liquid fuels + natural gas
       "O4000",        # oil and petroleum products
+      "P1000",        # peat and peat products (single-fuel; added 10 Dec 2026)
       "N9000",        # nuclear fuels
       "RA100",        # hydro
       "RA200",        # geothermal
@@ -438,6 +439,25 @@ gas_origin <- readRDS(file.path(dir_processed, "gas_origin_eurostat.rds")) |>
                           !is.na(ru_sup_eurostat),
          ru_sup_flow = ifelse(ru_flow_filled, ru_sup_eurostat, ru_sup_flow))
 
+# ---- 5.1b Cap_i from ENTSO-E installed capacity (GBR, CHE) -------------------
+# ENTSO-E A68, value at the start of each year 2017-2019. Same definition as
+# cap_dirty_share: hard coal, lignite, coal-derived gas, oil, oil shale, peat
+# over the sum of all types. ENTSO-E has no multi-fuel categories. CHE:
+# ENTSO-E lists only hydro and nuclear (no fossil plants) -> 0.
+# The other countries are kept for the comparison with Eurostat (8.13).
+cap_entsoe_countries <- c("GBR", "CHE")
+dirty_types <- c("Fossil Hard coal", "Fossil Brown coal/Lignite", "Fossil Coal-derived gas",
+                 "Fossil Oil", "Fossil Oil shale", "Fossil Peat")
+cap_entsoe <- read_csv(file.path(raw_dir, "08. ENTSO-E", "capacity",
+                                 "installed_capacity_2017_2019.csv"),
+                       show_col_types = FALSE) |>
+  rename(iso_3_code = iso3) |>
+  group_by(iso_3_code, year) |>
+  summarise(cap_total_entsoe = sum(mw, na.rm = TRUE),
+            cap_dirty_entsoe = sum(mw[production_type %in% dirty_types], na.rm = TRUE),
+            .groups = "drop") |>
+  mutate(cap_dirty_share_entsoe = cap_dirty_entsoe / cap_total_entsoe)
+
 # ---- 5.2 Annual Eurostat ingredients -----------------------------------------
 eurostat_annual <- eurostat_panel |>
   transmute(
@@ -448,11 +468,27 @@ eurostat_annual <- eurostat_panel |>
     solid_cap_share = (cap_c0000 + cap_sf_lf + cap_sf_g3000 + cap_sf_lf_g3000) /
                       cap_total,
     coal_cap_share = cap_c0000 / cap_total,   # coal-only plants (robustness)
+    # Cap_i (decision 8 Dec 2026, built 10 Dec): capacity of all fossil
+    # alternatives dirtier than gas / total capacity = single-fuel coal and
+    # manufactured gases, peat, oil, plus the multi-fuel categories that can
+    # burn solid fuels (oil shale sits in these). Not included: LF_G3000
+    # (liquid fuels + gas). Missing single categories count as 0 only if
+    # the country reports the total.
+    cap_dirty_share = (cap_c0000 + coalesce(cap_p1000, 0) + coalesce(cap_o4000, 0) +
+                       cap_sf_lf + cap_sf_g3000 + cap_sf_lf_g3000) / cap_total,
     oil_share_ru   = oil_share_ru_pct  / 100, # Russian share of oil imports
     coal_share_ru  = coal_share_ru_pct / 100  # Russian share of coal imports
   ) |>
   # full_join: Switzerland has flow data but no Eurostat rows
-  full_join(gas_origin, by = c("iso_3_code", "year"))
+  full_join(gas_origin, by = c("iso_3_code", "year")) |>
+  # GBR and CHE have no nrg_inf_epc values: Cap_i from ENTSO-E installed
+  # capacity (1_download/18_entsoe_capacity.py), flagged cap_from_entsoe
+  full_join(cap_entsoe |> select(iso_3_code, year, cap_dirty_share_entsoe),
+            by = c("iso_3_code", "year")) |>
+  mutate(cap_from_entsoe = is.na(cap_dirty_share) & !is.na(cap_dirty_share_entsoe) &
+                           iso_3_code %in% cap_entsoe_countries,
+         cap_dirty_share = ifelse(cap_from_entsoe, cap_dirty_share_entsoe, cap_dirty_share)) |>
+  select(-cap_dirty_share_entsoe)
 
 # ---- 5.3 Monthly Russian shares (descriptive) --------------------------------
 # Flow-based only (no usable monthly Eurostat partner data, Step 10).
@@ -532,11 +568,12 @@ build_country_vars <- function(base_years, suffix = "") {
     filter(year %in% base_years) |>
     group_by(iso_3_code) |>
     summarise(across(c(ru_sup_eurostat, ru_sup_flow,
-                       solid_cap_share, coal_cap_share,
+                       solid_cap_share, coal_cap_share, cap_dirty_share,
                        oil_share_ru, coal_share_ru),
                      ~ mean(.x, na.rm = TRUE),
                      .names = "{.col}_pre"),
               ru_flow_filled = any(ru_flow_filled, na.rm = TRUE),
+              cap_from_entsoe = any(cap_from_entsoe, na.rm = TRUE),
               .groups = "drop") |>
     # mean() of only NAs returns NaN; convert to NA
     mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA, .x)))
@@ -685,6 +722,8 @@ final_panel <- final_panel |>
     ru_flow_filled, ru_eurostat_filled, exp_zero_flag,
     # pre-war controls (interacted with time in the regressions)
     coal_share_gen_pre, coal_share_gen_pre_ember, ren_share_gen_pre, solid_cap_share_pre,
+    # Cap_i (decision 8 Dec 2026) and its ENTSO-E fill flag (GBR, CHE)
+    cap_dirty_share_pre, cap_from_entsoe,
     # weather controls
     hdd, cdd, wind_pot, solar_pot, precip, precip_zero_fill,
     # mechanism outcomes
@@ -791,6 +830,17 @@ country_vars |>
   print(n = Inf)
 cor(country_vars$solid_cap_share_pre, country_vars$coal_share_gen_pre,
     use = "complete.obs")
+
+# 8.13 Cap_i: new definition vs the old solid-fuel share, and ENTSO-E vs
+#      Eurostat for the countries with both (quality of the GBR/CHE fill)
+country_vars |>
+  select(iso_3_code, cap_dirty_share_pre, solid_cap_share_pre, cap_from_entsoe) |>
+  left_join(cap_entsoe |> filter(year %in% base_periods$main$years) |>
+              group_by(iso_3_code) |>
+              summarise(cap_dirty_share_entsoe_pre = mean(cap_dirty_share_entsoe)),
+            by = "iso_3_code") |>
+  arrange(desc(cap_dirty_share_pre)) |>
+  print(n = Inf)
 
 # 8.11 Carbon intensity recompute: emissions / generation x 1000 must
 #      reproduce ci_gen (MtCO2e per TWh = kg per kWh). Ember rounds to
