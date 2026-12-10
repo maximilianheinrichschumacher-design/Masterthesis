@@ -32,8 +32,8 @@ Literature/
 # Local clone of the Overleaf project (used by sync_overleaf.ps1)
 .overleaf/
 
-# Provisional daily country pages (large; not for Overleaf yet)
-output/figures/country_daily/
+# Daily country pages merged into one file (22 MB; same as the single pages)
+output/figures/country_daily/all_countries_daily.pdf
 
 # EPİAŞ login ticket cache and Python caches
 .eptr2-tgt
