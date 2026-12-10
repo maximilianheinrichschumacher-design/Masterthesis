@@ -1,239 +1,250 @@
 # Data chapter: writing notes
 
-Rebuilt 30 Nov 2026 from the repo (`docs/decisions_log.md`, `docs/codebook.csv`, `docs/sources.md`, `code/2_build/21_gas_network.R`, `code/2_build/22_monthly_panel.R`) and the current panel (`data/processed/final_panel.rds`, 4,840 rows × 176 columns). All numbers below come from that panel. Re-check them if the panel is rebuilt.
+Rebuilt 10 Dec 2026 for the current design (main part: gas dependence G_i and switching capacity Cap_i in the 2022 crisis; part 2: Russian dependence E_i beyond the price shock; daily data). Sources: `docs/decisions_log.md`, `docs/planning/thesis_outline.md`, the build scripts in `code/2_build/`, the daily panel (`data/processed/daily_panel.rds`, 119,936 × 54) and the monthly panel (`final_panel.rds`, 4,840 × 87). All numbers come from these files as of 10 Dec. Re-check them if a build script is rerun.
+
+The empirical strategy itself goes to `methods_chapter_notes.md` §4. Prices and marginal costs are written up in detail in `methods_chapter_notes.md` §3.4; section 5 below is the short version for this chapter.
+
+Rule of thumb: the main text says *what* and *why*. Every *how exactly* (border points, conversion factors, fill rules, mapping tables) goes to the data appendix with a pointer to the code.
 
 ---
 
-## 0. Suggested structure (about 8–12 pages)
+## 0. Structure (about 10–14 pages)
 
-1. Sample and panel structure (½ page)
-2. Outcome: carbon intensity of generation, plus mechanism outcomes (1½–2 pages)
-3. Treatment: exposure to Russian gas, E_i = RU_i × G_i (4–5 pages, the core of the chapter)
-   1. Why this product, and why the power-sector gas share
-   2. G_i: pre-war gas share of generation
-   3. RU_i: Russian share of gas supply. Why Eurostat is not enough, the flow-based network method, data, special cases
-   4. Base period 2017–2019
-   5. Resulting distribution and comparison with Eurostat
-4. Controls (1 page)
-5. Data quality, imputation and limitations (1 page)
-6. Descriptive statistics: table plus 2–3 figures (can go to the descriptives chapter)
+| § | Section | Length | Status of the data |
+|---|---|---|---|
+| 3.1 | Sample and panel structure (daily and monthly) | ½–1 p | ✅ (MLT missing daily, CYP ends Jun 2022) |
+| 3.2 | Outcome: carbon intensity of generation, daily and monthly; mechanism outcomes | 2 p | ✅ |
+| 3.3 | Gas dependence G_i and switching capacity Cap_i | 1½ p | ✅ (CHE G open) |
+| 3.4 | Russian dependence E_i: the gas network solve | 3–4 p | ✅ |
+| 3.5 | Prices, marginal costs and the gas–coal switch | 1½ p | ✅ |
+| 3.6 | Weather and other controls | 1 p | ✅ |
+| 3.7 | Data quality and limitations | 1 p | — |
+| 3.8 | Descriptive statistics and figures | 1–2 p + figures | summary table still to build |
 
-Rule of thumb: the main text says *what* and *why*. Every *how exactly* (border points, conversion factors, fill rules) goes in a data appendix and refers to the code.
+Order of the argument: what is observed (3.1–3.2) → what differs between countries before the war (3.3–3.4) → what changes over time for all (3.5) → what is held fixed (3.6).
 
 ---
 
-## 1. Sample and panel structure
+## 3.1 Sample and panel structure
 
 **What to say**
-- Country × month panel. Main estimation period Jan 2015 – Dec 2024 (120 months). The panel file runs Jan 2010 – Sep 2026; the extra months are only for descriptives and robustness.
-- 36 European countries: EU-27 + NOR, CHE, GBR, TUR, SRB, BIH, MNE, MKD, XKX.
-- **Main sample: 35 countries** = flow-based exposure available AND at least 12 months of Ember data in the base period 2017–2019. That drops only **Kosovo (XKX)**: Ember data start Jan 2022, so it has 2 pre-war months. Its entry in 2022 would lift the mean CI of the zero-exposure group from 302 to 400 g/kWh. That is a composition effect, not a treatment effect.
-- Main sample: 3,938 country-months in 2015–2024 (unbalanced).
-- Unbalanced because some Ember series start late. Months in the base period 2017–2019: BIH 12, HRV 13, LUX 24, TUR 24, all others 36.
-- Alternative samples (flags in the panel):
-  - `eurostat_sample`: 34 countries (main sample without CHE, which has no Eurostat origin data). Used when the Eurostat exposure is compared.
-  - `balanced_sample`: 31 countries with complete data 2017–2024 (no BIH, HRV, LUX, TUR).
-- Time-invariant country variables (exposure, pre-war shares) are merged onto every month.
+- **Two panels.** The main analysis uses a **country × day** panel, 1 Jan 2015 – 31 Dec 2024. A **country × month** panel (Ember) is kept for the comparison of short and medium run and for robustness.
+- **Why daily** (decision 7 Dec): the price shock works through short-run dispatch. Gas becomes dearer than coal on single days or weeks, and plants switch within days. Monthly data average this out and leave 12 observations a year (L&K 2026 use daily data for the same reason). Daily data also allow day fixed effects that absorb the common price shock.
+- **Countries:** 36 in the monthly panel (EU-27 + NOR, CHE, GBR, TUR, SRB, BIH, MNE, MKD, XKX). Main sample 35 (XKX out: Ember data start 2022, only 2 pre-war months).
+- **Daily panel:** 119,936 country-days, 34 of the 35 main-sample countries plus XKX.
+  - **Malta is not in the daily data:** ENTSO-E has no generation data for Malta in any year 2015–2024. ⚠️ Open: alternative source, or Malta in the monthly analysis only. Matters, because MLT has the highest G (0.86) and Cap (0.81).
+  - **Unbalanced** (decision 2, 10 Dec: series of different length are no reason to drop a country; the same regressions run on several samples):
 
-**Why monthly:** the shock is sharp (Feb/Mar 2022 onward; flows via Nord Stream 1 cut in stages until Sep 2022), and monthly data let you control for weather and country × calendar-month seasonality.
+| Country | Daily data | Reason |
+|---|---|---|
+| HRV | from 1 Jan 2019 | ENTSO-E data start |
+| BIH | from 27 Feb 2017 | ENTSO-E data start |
+| SRB | from 22 Dec 2016 | ENTSO-E data start |
+| MKD | from 9 May 2016 | ENTSO-E data start |
+| CYP | until 9 Jun 2022 | ENTSO-E reporting stops (alternative source searched) |
+| XKX | 22 Aug 2021 – 31 Dec 2022 | not in the main sample |
+| LTU, MNE, ROU, SWE | from 4 Jan 2015 | first days missing |
+| all others | 1 Jan 2015 – 31 Dec 2024 (3,653 days) | |
 
----
-
-## 2. Outcome: carbon intensity of electricity generation
-
-**Variable:** `ci_gen`, gCO2e/kWh, Ember Monthly Electricity Data, "Total generation" row.
-
-**What to say**
-- Ember compiles monthly net generation by fuel (mostly ENTSO-E and national statistics, Eurostat for gaps) and converts it to emissions with **lifecycle emission factors** per fuel. These include upstream methane, the supply chain and plant construction. All gases are in CO2e over 100 years (GWP100).
-- CI = total emissions / total generation = the generation-weighted average of the fuel-specific factors.
-- Checked: emissions / generation × 1,000 reproduces Ember's intensity (check 8.11). Note the data issue that was fixed: Ember's CSV uses a decimal comma. Read naively, values were off by up to a factor of 1,000.
-- **Important (and your current draft gets this wrong):** the factors **do not change over time**. They differ by country and fuel but are constant across all years (e.g. gas: DEU 459, ESP 524, NLD 428 g/kWh in every year; bioenergy 230, other fossil 700). Checked 18 Nov 2026. A regression of ci_gen on fuel shares gives R² = 0.998.
-  - Consequence: **ci_gen measures the fuel mix with fixed weights.** It does not pick up efficiency changes, plant-level heterogeneity or changes in upstream methane (e.g. switching from Russian pipeline gas to US LNG).
-  - Turn this into an advantage: the outcome isolates the fuel-switching channel, which is what the thesis is about. Name the rest as a limitation.
-- Measurement-error discussion (keep it short; your draft has two contradicting conclusions):
-  - Ember uses average factors per fuel and country, not plant-level data.
-  - If the merit order (reinforced by the EU ETS) dispatches the least efficient plants of a fuel last, then marginal changes happen at plants dirtier than average, so a change in the mix is **understated**. Put differently: the true change in emissions is larger than ci_gen shows.
-  - Conclude that the direction of the bias in levels is ambiguous. With fixed factors, the bias enters the *changes* only through the mix, so it is absorbed by country fixed effects as long as the within-fuel composition does not shift differentially with exposure. Say this rather than "overestimates".
-  - Drop the sentence about "1990s coal plants vs. modern" and "gas fixed for 2017": both are not how the data work.
-- Lifecycle vs. direct emissions: **decided 26 Nov 2026 not to build a direct-combustion intensity.** Mention it as a limitation: lifecycle factors are higher for gas than direct factors, which makes gas look relatively dirtier, so coal–gas switching shows up slightly smaller than with direct factors (one sentence, with an approximate factor comparison if you have one from Ember's methodology).
-- Production-based, not consumption-based: CI is that of generation within the country. Imports of electricity are not counted. A consumption-based CI (flow tracing) was **decided against on 26 Nov**. It is named as a limitation, and the net import share is used as a leakage check in the estimation.
-
-**Mechanism outcomes (same Ember file):** generation and shares by fuel (coal, hard coal, lignite, gas, oil/other fossil, nuclear, hydro, wind, solar, bioenergy), fossil share, coal share of fossil generation (`coal_share_fossil`), total generation, demand, net imports.
-- Ember leaves out fuels a country does not use. Missing fuel values are set to 0 where total generation exists (flag `gen_zero_filled`); the sum of sources then equals total generation (check 8.10).
-- Hard coal and lignite are split for 29 countries; elsewhere the split is NA, not 0.
-
-**Descriptives to quote:** main sample 2015–2024: CI mean 346, median 313, min 17, max 1,061 g/kWh. Pre-war (2017–19) vs 2023, e.g. POL 879 → 713, DEU 461 → 380, NLD 476 → 268, ITA 375 → 333, HUN 310 → 217.
+- **Days are UTC calendar days** (ENTSO-E time stamps are UTC). Name it in a footnote: for continental Europe the day boundary is 1–2 hours off local midnight.
+- **Coverage within days:** 99.7 % of country-days have 24 hours of data (`complete`). 1,036 days have fewer hours, mostly at the start of a series. Flag `hours` in the panel.
+- Time-invariant country variables (G_i, Cap_i, E_i, other pre-war shares) are merged onto every day.
 
 ---
 
-## 3. Treatment: exposure to Russian gas
+## 3.2 Outcome: carbon intensity of electricity generation
 
-### 3.1 Definition and logic
+### 3.2.1 Daily CI (main outcome, decision 7 Dec)
+
+**Definition**
+
+  CI_it = Σ_f EF_{i,m(t),f} · gen_itf / Σ_f gen_itf   (gCO2e/kWh)
+
+- gen_itf: daily net generation of country i by fuel f (TWh), from hourly or quarter-hourly data.
+- EF: **Ember's lifecycle emission factors** per country, month and fuel, so that the daily CI is on the same basis as Ember's monthly CI.
+
+**Generation data** (`1_download/14`–`16`, `2_build/26_daily_ci.R`)
+
+| Country | Source | Resolution |
+|---|---|---|
+| 33 countries | ENTSO-E Transparency Platform, Actual Generation per Production Type (A75) | 15–60 min |
+| Türkiye | EPİAŞ transparency platform (licensed + unlicensed), Ember's source for TUR | hourly |
+| Great Britain | NESO historic generation mix (ENTSO-E has no GB data after Brexit) | 30 min |
+
+- Energy per time step = MW × step length, summed to UTC days. Pumped storage, batteries and all consumption columns are excluded (Ember: hydro excludes pumped hydro).
+- GBR = Great Britain only (no Northern Ireland), about 0.88 of Ember's UK generation.
+
+**Mapping ENTSO-E production types → Ember categories** (decision 1, 10 Dec; appendix table)
+- Named types follow Ember's methodology: oil, coal-derived gas, waste, oil shale, peat → other fossil; geothermal, marine, "other renewable" → other renewables; biomass → bioenergy.
+- ENTSO-E **"Other"** is generation the operator did not assign to a fuel. In 2017–19 it equals the gap between Ember and ENTSO-E in exactly one fuel in most countries, which shows how Ember allocates it. The daily CI follows Ember:
+  - ITA: 55.0 TWh/yr (22 % of generation) = the gas gap → gas (gas-fired combined heat and power, CHP).
+  - SWE: 8.5 TWh/yr = the bioenergy gap → bioenergy (biomass CHP).
+  - NLD: 35.5 TWh/yr (33 %), Ember uses CBS data: split by the 2017–19 gaps → gas 0.61, hard coal 0.13, bioenergy 0.12, other renewables 0.09, other fossil 0.05.
+  - BEL, SVK, LVA, LTU, HUN, SRB and all others → other fossil (equals the gap where "Other" is large enough to check).
+
+**Validation** (`output/tables/checks/daily_ci_vs_ember.csv`, figure `country_daily/daily_ci_check.pdf`): daily CI summed to months against Ember's monthly CI.
+- 24 of 35 countries within ±2 g/kWh on average, correlation ≥ 0.99.
+- Larger gaps: MKD +74, NLD +71, XKX +50, CYP +31, ITA +17, AUT +15, DEU −13, CHE −37 g/kWh.
+  - NLD: ENTSO-E records only 91 % of Dutch generation (small solar and wind missing); the gap grows after 2021 with solar expansion. ⚠️ Matters for the crisis years, NLD has the highest G among large countries.
+  - CHE: ENTSO-E reports only part of Swiss generation (correlation −0.10). CHE has G = 0 anyway.
+  - MKD, AUT: not caused by "Other" (unchanged by the mapping); cause open.
+- What to say: the daily CI reproduces Ember's monthly CI for most countries; for the others the country × month fixed effects absorb level differences, but trends in coverage (NLD) do not drop out → robustness without these countries.
+
+**Properties of the outcome (keep from the old notes, still true)**
+- Ember's factors are **lifecycle** factors (upstream methane, supply chain, construction), CO2e over 100 years, and **constant over time** per country and fuel (e.g. gas DEU 459, ESP 524, NLD 428 g/kWh in every year; bioenergy 230, other fossil 700). Checked 18 Nov.
+  - Consequence: CI measures the **fuel mix with fixed weights**. It does not pick up efficiency changes, plant-level differences or changes in upstream methane (e.g. more US LNG). Turn this into an advantage: the outcome isolates fuel switching, which is the channel the thesis is about. Name the rest as a limitation.
+- Measurement error: average factors per fuel, not plant-level. If the least efficient plants of a fuel run last in the merit order, marginal changes happen at plants dirtier than average, so changes in CI are understated. The direction of the level bias is ambiguous; with fixed factors it enters changes only through the mix and is absorbed by country fixed effects unless the within-fuel composition shifts differently by G or Cap.
+- Lifecycle vs. direct: **decided 26 Nov not to build a direct-combustion CI.** Limitation: lifecycle factors make gas relatively dirtier than direct factors, so coal–gas switching shows up slightly smaller.
+- Production-based: imports of electricity are not counted. A consumption-based CI was **decided against on 26 Nov**; named as a limitation; net imports as a mechanism outcome once the load/flow data are in.
+- Other fossil = 700 g/kWh also for oil shale (EST) and peat (FIN, IRL), whose direct emissions are higher. Follows Ember; name it.
+
+### 3.2.2 Monthly CI (Ember, comparison and robustness)
+- `ci_gen`, Ember Monthly Electricity Data, "Total generation" row; mostly ENTSO-E and national statistics.
+- Ember's CSV uses a decimal comma; read naively, values were off by up to a factor of 1,000 (fixed 11 Nov, Step 3 of the cleaning log).
+- Missing fuels set to 0 where total generation exists (flag `gen_zero_filled`).
+
+### 3.2.3 Mechanism outcomes (decided 7 Dec)
+- (a) **Exact decomposition** of daily CI into source contributions EF_if · share_ift (coal, gas, oil and other fossil, nuclear, hydro, wind + solar, bioenergy and other); the coefficients add up to the CI effect. Built from `daily_generation.rds`.
+- (b) **Volumes** per source group in % of the mean daily pre-war generation (shows whether gas is replaced by coal, by imports or by lower demand).
+- (c) **Log coal generation** (comparison with L&K 2026).
+- ⏳ Demand and net imports: ENTSO-E actual load and cross-border flows (`1_download/17_entsoe_load_flows.py`), download running.
+
+---
+
+## 3.3 Gas dependence G_i and switching capacity Cap_i
+
+Both are measured before the war (mean 2017–2019) and are fixed per country. Base period: three years smooth weather, hydro and storage years; it stops before COVID (2020) and before the 2021 price rise and Gazprom's low storage filling (anticipation).
+
+### 3.3.1 G_i: gas share of generation
+- **Source: Eurostat `nrg_bal_peh`** (gross electricity production by fuel): gas over total, 2017–2019 summed (decision 26 Nov).
+- Why not Ember: Ember leaves out fuels or classifies them differently: SRB gas 0.01 vs. 0.67 TWh in Eurostat; GRC counts oil-fired island plants as gas (38.5 % vs. 29.1 %).
+- Ember only where Eurostat has no data: **CHE** (flag `gen_share_from_ember`).
+- Footnote: Eurostat is gross, Ember net generation; shares are almost unaffected.
+- **Distribution (35 countries):** mean 0.18, median 0.12. Highest MLT 0.86, NLD 0.53, IRL 0.51, ITA 0.47, LVA 0.41, GBR 0.40. Near zero: CHE, CYP, MNE, BIH, SWE, EST.
+- ⚠️ Open: **CHE G = 0** in Ember (likely missing, not a true zero; Swiss gas power is small, about 1–2 %). Check BFE statistics, or state it and test without CHE.
+
+### 3.3.2 Cap_i: switching capacity (decision 8 Dec, built 10 Dec)
+- **Definition:** capacity of all fossil plants dirtier than gas over total net capacity, Eurostat `nrg_inf_epc`, mean 2017–2019:
+
+  Cap_i = (C0000 + P1000 + O4000 + SF_LF + SF_G3000 + SF_LF_G3000) / TOTAL
+
+  = single-fuel coal and manufactured gases + peat + oil + the multi-fuel categories that can burn solid fuels. Oil shale (EST) sits in the multi-fuel categories. Liquid + gas units (LF_G3000) are not included.
+- **Why this broad** (and broader than L&K 2026, who count hard coal and lignite only): the outcome is CI, not coal generation; every switch from gas to a dirtier fuel raises it.
+- **Why the multi-fuel categories:** several countries report their coal plants there (ITA, CZE, HUN, IRL), so coal-only C0000 is near zero for them. Name: multi-fuel solid/gas units can also burn gas and sit on both sides; kept, since switching inside a plant is also switching.
+- **GBR and CHE** have no Eurostat values: filled from ENTSO-E installed capacity per production type 2017–2019 with the same rule (hard coal, lignite, coal-derived gas, oil, oil shale, peat over all types; flag `cap_from_entsoe`). GBR 0.11. CHE 0: ENTSO-E lists only hydro and nuclear, and Switzerland has no coal, oil or peat plants.
+- **Check for the text:** ENTSO-E vs. Eurostat for the 31 countries with both: correlation 0.971, mean difference −0.004 (largest gaps HRV +0.13, CZE −0.12, MKD +0.11).
+- **Distribution:** mean 0.26, SD 0.24. Highest CYP 0.84 and MLT 0.81 (oil-fired islands), EST 0.75, POL 0.72, CZE 0.60, SRB 0.53, BIH 0.48, MKD 0.45. Zero or near zero: BEL, CHE, NOR, LVA, LUX, LTU.
+- **G and Cap are nearly uncorrelated:** cor(G, Cap) = −0.04 (the old solid-fuel measure: −0.39). Countries above the median in both (G > 0.12, Cap > 0.21): GRC, HUN, MKD, MLT, ROU, TUR. That is the cell that identifies β3; say that it is small.
+- Old measures kept for comparison: `solid_cap_share_pre` (without peat-only and oil-only), `coal_cap_share_pre` (coal-only).
+
+---
+
+## 3.4 Russian dependence E_i (part 2)
+
+### 3.4.1 Definition and logic
 
 E_i = RU_i × G_i
 
 - RU_i = Russian share of the country's gas **supply** (production + imports − exports, storage-adjusted), averaged over 2017–2019.
-- G_i = gas share of electricity generation, 2017–2019.
-- Interpretation: the share of the power system's output that depended on Russian gas before the war. It is the expected "dose" of the supply shock in the power sector.
-- Why the product: a country with 100 % Russian gas but no gas in power (e.g. EST: RU = 1.00, G = 0.005, E = 0.005) cannot switch fuels in power. A country with a lot of gas power but no Russian gas (IRL: G = 0.51, RU = 0.02) faces the price shock but not the supply loss.
-- Why the power-sector gas share rather than gas in total energy: the outcome is the electricity mix, and the heating sector's gas use should not enter the dose. (Your draft says this. Keep it but make it one clean sentence.)
-- Make clear that E_i is an **assigned (pre-determined) dose**, not the realised loss. Realised cuts differed: HUN, AUT and SVK kept receiving Russian gas. That is why the monthly realised Russian share (`ru_sup_flow_r3`, trailing 3 months) exists in the panel for the 2SLS/first stage. Mention it here as a variable and explain it in the methods chapter.
-- Standardised versions (`exposure_flow_std`, mean 0 / SD 1 on the main sample) are used in regressions so coefficients read as "per 1 SD of exposure".
+- Interpretation: the share of the power system's output that depended on Russian gas before the war.
+- **Role in the current design:** G_i × crisis is already in the model (the common price shock hits all gas users). E_i × crisis therefore measures only the Russian part: two countries with the same gas dependence but different Russian shares. Say this here in one sentence; the equation goes to the methods chapter.
+- Why the product: EST has RU = 1.00 but G = 0.005 (no gas power to lose); IRL has G = 0.51 but RU = 0.02 (price shock, no supply loss).
+- Why the power-sector gas share rather than gas in total energy: the outcome is the electricity mix.
+- E_i is an **assigned dose**, not the realised loss (HUN, AUT, SVK kept receiving Russian gas). The monthly realised share (`ru_sup_flow_m`, trailing 3 months `ru_sup_flow_r3`) is in the monthly panel for the descriptives.
+- Standardised versions (`exposure_flow_std`, mean 0 / SD 1 on the main sample) for "per SD" coefficients.
 
-### 3.2 G_i: pre-war gas share of generation
+### 3.4.2 The problem with Eurostat's indicator (motivation paragraph)
+- Gas mixes in pipelines, hubs and storage; molecules cannot be traced. A country buying "German" or "Austrian" gas was largely buying Russian gas one or two steps upstream.
+- Eurostat `nrg_ind_idogas` has three problems:
+  1. **Declared origins**: imports declared "not specified" count as non-Russian. **Austria declares no origins, so Eurostat shows 0 %**, although Austria was a main entry point (Baumgarten). The flow method gives 82 %. The error spills over to Austria's customers.
+  2. **One transit step only**: SVN imports 88 % "from Austria" and gets only its 12 % direct Russian imports. Eurostat supply formula 0.22, flow method 0.89.
+  3. **Concept**: the methodology note (29 Sep 2022) describes a share of supply, but the published values replicate as the share of **imports** (mean gap 0.8 pp vs. 7.7 pp for the supply formula, 2017–19). Ends in 2020; no monthly version.
 
-- **Source: Eurostat `nrg_bal_peh`** (gross electricity production by fuel), sum of gas over 2017–2019 / sum of total. Decision 26 Nov 2026 (Step 15).
-- Why not Ember (which was used before): Ember leaves out fuels or assigns them differently:
-  - SRB: Ember gas 0.01 TWh vs. Eurostat 0.67 TWh (Ember zero-fills SRB gas before 2022, which made E_SRB = 0).
-  - GRC: Ember counts oil-fired island plants as gas: 38.5 % vs. 29.1 %.
-- Ember is only the fallback where Eurostat has no data: **CHE** (flag `gen_share_from_ember`). The old Ember-based exposure is kept as robustness (`exposure_flow_embergas`); correlation old/new 0.979.
-- Effects: LVA 0.343 → 0.412, GRC 0.206 → 0.156, ITA 0.214 → 0.194, SRB 0 → 0.013.
-- Note in a footnote: Eurostat is gross production, Ember net generation. Shares are almost unaffected.
-- **Open issue to resolve before writing the final version:** CHE has G = 0 in Ember (likely missing, not true zero), so E_CHE = 0 although RU_CHE = 0.50. Check Swiss BFE statistics, or say CHE is treated as near-zero (Swiss gas-fired generation is very small, around 1–2 %) and test excluding it.
+### 3.4.3 The flow-based network solve
+Eurostat's own accounting logic, applied to **physical cross-border flows** and solved for the whole network at once (`2_build/21_gas_network.R`).
 
-### 3.3 RU_i: Russian share of gas supply
-
-**3.3.1 The problem (motivation paragraph)**
-- Gas mixes in pipelines, hubs and storage. Molecules cannot be traced. A country buying "German" or "Austrian" gas was in fact largely buying Russian gas one or two steps upstream. Direct border crossings from Russia understate dependence.
-- Eurostat's indicator `nrg_ind_idogas` tries to solve this but has three problems:
-  1. **Declared origins**: it relies on what importers report as the origin. Imports declared "not specified" count as non-Russian. **Austria declares no origins, so Eurostat shows 0 %** although Austria was a main entry point for Russian gas (Baumgarten). The flow method gives 82 %.
-  2. **Only one transit step**: it looks through one transit country. SVN imports 88 % "from Austria" and therefore gets only its 12 % direct Russian imports. Eurostat supply-formula value 0.22, flow value 0.89.
-  3. **Concept**: the methodology note (29 Sep 2022) describes a share of supply (net imports + production). The published values, however, replicate as the share of **imports** (mean gap 0.8 pp for the import version vs. 7.7 pp for the supply formula, 2017–2019). Ends in 2020 and has no monthly version (the monthly partner data `nrg_ti_gasm` are incomplete, e.g. SVK and HUN 0 % Russian).
-- Your draft's point that the Austria error spills over to its neighbours is good. Keep it.
-
-**3.3.2 The method (flow-based network solve)**
-Use Eurostat's own accounting logic, but apply it to **physical cross-border flows** and solve the whole network at once instead of stopping after one transit step.
-
-Write it like this (matrix form is enough in the text; the storage detail can be in the appendix):
-
-- Gross imports of country c: I_c = Σ_j F_{j→c}. Imports mix within the country. Exports leave from the import mix first. Domestic production stays in the country (as in Eurostat's formula); if exports exceed imports, the rest is domestic gas.
-- Russian share of imports:
-  s_c = ( F_{RU→c} + Σ_j F_{j→c} · r_j · s_j ) / I_c,  with r_j = min(I_j, X_j) / X_j (the part of j's exports that is re-exported import gas).
-  In matrix form: **s = (I − A)⁻¹ b** (Leontief-type inverse, so arbitrarily long transit chains and loops are handled).
-- Russian share of supply (what enters E_i):
-  **RU_c = s_c · (I_c − X_c) / (I_c − X_c + P_c)**, and 0 if I_c ≤ X_c (net exporters).
-- **Storage** (added 23 Nov 2026): withdrawals join imports in a pool of foreign gas (F_c = I_c + W_c), exports come from that pool, injections take the mix of the gas left in the country. Withdrawn gas carries the Russian share of the country's injections over the previous 12 months, so months are solved one after another. Data: Eurostat `nrg_cb_gasm`, stock change (positive = injection). Without this, AUT and SVK became net exporters in winter months, got a Russian share of 0, and passed their stored Russian gas on to neighbours as non-Russian. (Your draft says the method ignores storage. **That is outdated, delete it.**)
-- For any period (year, base period, rolling window), flows and production are first summed over the period, then the network is solved once.
-- The same solver gives annual, monthly and trailing-3-month shares.
-
-**3.3.2a The network solve in full detail** (from `code/2_build/21_gas_network.R`, sections 2b, 4, 5)
-
-*Notation (one period: a month, a year or a window; all quantities in mcm summed over the period)*
+*Notation (one period; quantities in mcm summed over the period)*
 
 | Symbol | Meaning | Data |
 | --- | --- | --- |
-| c, j = 1…N | **nodes**: European countries that receive gas in the IEA data | IEA GTF |
-| sources | everything that is not a node. **Russian sources**: Russia, Belarus, Russian LNG. **Non-Russian sources**: Norway, Algeria, Libya, Azerbaijan, Iran, other LNG, … | IEA GTF, Eurostat (LNG) |
-| F_{j→c} | physical flow from j into c (sum over all border points of that pair) | IEA GTF, ENTSOG for gaps |
-| F_{RU→c} | flows into c from Russian sources | |
-| M_c = Σ_j F_{j→c} | gross imports of c (incl. transit gas and imports from sources) | |
-| X_c = Σ_k F_{c→k} | gross exports of c (to any destination) | |
-| P_c | domestic production | Eurostat nrg_cb_gas / nrg_cb_gasm (IPRD) |
-| W_c, J_c | storage withdrawal / injection (net stock change in the period) | Eurostat nrg_cb_gasm (STK_CHG_MG) |
-| Φ_c = M_c + W_c | **pool of foreign gas** (imports + withdrawals) | |
-| π_c | Russian share of the gas withdrawn from storage | from earlier solves |
-| s_c | **Russian share of c's foreign-gas pool** (the unknown) | |
+| c, j = 1…N | **nodes**: European countries that receive gas | IEA GTF |
+| sources | not a node. **Russian**: Russia, Belarus, Russian LNG. **Non-Russian**: Norway, Algeria, Libya, Azerbaijan, Iran, other LNG | IEA GTF, Eurostat (LNG) |
+| F_{j→c} | physical flow from j into c | IEA GTF, ENTSOG for gaps |
+| M_c = Σ_j F_{j→c} | gross imports | |
+| X_c | gross exports | |
+| P_c | domestic production | Eurostat nrg_cb_gas / nrg_cb_gasm |
+| W_c, J_c | storage withdrawal / injection | Eurostat nrg_cb_gasm (STK_CHG_MG) |
+| Φ_c = M_c + W_c | pool of foreign gas | |
+| π_c | Russian share of gas withdrawn from storage | earlier solves |
+| s_c | Russian share of c's foreign-gas pool (unknown) | |
 
-*Assumptions (state them explicitly in the text; each is a modelling choice)*
-1. **Proportional mixing**: all foreign gas entering a country mixes into one pool. Every unit leaving the pool has the same Russian share s_c. (Exception: three corridors, see 3.3.4.)
-2. **Exports come from foreign gas first** (transit logic): domestic production stays in the country and is consumed there. Only if exports exceed the foreign pool is the rest domestic gas. This is the same assumption as in Eurostat's methodology.
-3. **Injections have the supply mix**: gas injected into storage is a cross-section of what stays in the country after exports (foreign rest + production).
-4. **Storage memory**: gas withdrawn in month t carries the Russian share of the country's injections in months t−12 … t−1 (injection-weighted).
-5. **Origin = first source outside the network**: gas from Russia/Belarus is Russian. Ukraine is a node (its exports were 99.6 % Russian 2017–19, but its own production is treated correctly). Norway, North Africa, Azerbaijan, LNG (except the Russian part) are non-Russian.
+*Assumptions (state them; each is a modelling choice)*
+1. **Proportional mixing**: all foreign gas entering a country mixes into one pool (exception: three corridors, 3.4.5).
+2. **Exports come from foreign gas first**: domestic production stays in the country (as in Eurostat's methodology).
+3. **Injections have the supply mix**.
+4. **Storage memory**: gas withdrawn in month t carries the Russian share of the injections in t−12 … t−1.
+5. **Origin = first source outside the network**: Ukraine is a node (its exports were 99.6 % Russian 2017–19).
 
-*Step 1: re-export ratio.* What part of c's exports is foreign gas?
+*Step 1: re-export ratio.* r_c = min(Φ_c, X_c) / X_c (0 if X_c = 0). r_c < 1 for net exporters (e.g. NLD): the excess is domestic gas with Russian share 0.
 
-  r_c = min(Φ_c, X_c) / X_c   (r_c = 0 if X_c = 0)
-
-r_c = 1 for a typical transit country. r_c < 1 for a net exporter whose exports exceed its foreign pool (e.g. NLD, and DNK or ROU in some years; Norway is not a node but a source): the excess is domestic gas with Russian share 0.
-
-*Step 2: Russian-content balance for every node.* Russian gas in c's pool = direct Russian inflows + Russian gas withdrawn from storage + Russian content of gas re-exported by neighbours:
+*Step 2: Russian-content balance per node.*
 
   **Φ_c · s_c = F_{RU→c} + π_c · W_c + Σ_j F_{j→c} · r_j · s_j**
 
-This is one linear equation per country. Each country's share depends on its neighbours' shares, and theirs on their neighbours' (including back on c: AUT ↔ DEU, CZE ↔ DEU, SVK ↔ HUN carry gas both ways). So the equations must be solved **simultaneously**.
+One linear equation per country, each depending on its neighbours (and back: AUT ↔ DEU, CZE ↔ DEU, SVK ↔ HUN), so solved **simultaneously**.
 
-*Step 3: matrix form.* Divide by Φ_c and stack the N equations:
-
-  A_{cj} = F_{j→c} · r_j / Φ_c   (share of c's pool that is re-exported gas from j)
-  b_c = (F_{RU→c} + π_c · W_c) / Φ_c   (share of c's pool that is Russian at first entry)
+*Step 3: matrix form.* A_{cj} = F_{j→c} · r_j / Φ_c, b_c = (F_{RU→c} + π_c · W_c) / Φ_c:
 
   s = A s + b  ⇒  **s = (I − A)⁻¹ b**
 
-- Same structure as a Leontief input–output model: (I − A)⁻¹ = I + A + A² + A³ + … adds up the Russian content arriving after 1, 2, 3, … transit steps. **Eurostat stops after the first term** (one transit step); the inverse takes all steps and loops into account.
-- A unique solution exists because the column sums of the flow-weighted A are below one: every country consumes part of its pool, so not all gas is passed on (Hawkins–Simon condition). In practice solved with `solve(diag(n) - A, b)` in R.
-- If a withdrawal has no injection history (π_c undefined), the withdrawn gas carries the country's own current mix: W_c/Φ_c is added to the diagonal A_cc instead of entering b.
+- Leontief structure: (I − A)⁻¹ = I + A + A² + … adds the Russian content arriving after 1, 2, 3, … transit steps. **Eurostat stops after the first term.**
+- Unique solution because every country consumes part of its pool (column sums of A below one; Hawkins–Simon). Solved with `solve(diag(n) - A, b)`.
+- A withdrawal without injection history carries the country's own current mix (W_c/Φ_c added to A_cc).
 
-*Step 4: from the pool share to the supply share (what enters E_i).* The gas that stays in country c is the rest of the foreign pool after exports plus domestic production:
+*Step 4: supply share (what enters E_i).*
 
-  **RU_c = s_c · (Φ_c − X_c) / (Φ_c − X_c + P_c)**   if Φ_c > X_c
-  **RU_c = 0**   if Φ_c ≤ X_c (net exporter: all foreign gas leaves again)
+  **RU_c = s_c · (Φ_c − X_c) / (Φ_c − X_c + P_c)**  if Φ_c > X_c, else **0** (net exporter).
 
-Without storage (W = J = 0, Φ_c = M_c) this is exactly Eurostat's documented supply formula, just with s_c from the full network.
+Without storage this is exactly Eurostat's documented supply formula, with s_c from the full network.
 
-*Step 5 (descriptive): Russian share of imports only.* Remove the Russian gas from storage from the pool:
+*Step 5: storage over time.* Months are solved one after another from 2008; π_{c,t} = Σ_{τ=t−12}^{t−1} J_{c,τ} · RU_{c,τ} / Σ J_{c,τ}. Without storage, AUT and SVK became net exporters in winter, got RU = 0 and passed their stored Russian gas on as non-Russian. Storage data checked against IC_OBS = IPRD + IMP − EXP − STK_CHG_MG (AUT Jan 2017: 1,572 vs. 1,574 mcm). Missing = no storage (CHE, BIH, UKR outside 2020–22, GBR after Oct 2020).
 
-  s^M_c = (s_c · Φ_c − π_c · W_c) / M_c
+*Step 6: aggregation.* For any period, flows and production are summed first, then the network is solved once (not an average of monthly shares). **Main exposure:** RU_i = mean of the annual solves 2017, 2018, 2019.
 
-*Step 6: storage over time (monthly solves, sequential).* Months are solved one after another from 2008 onward:
-- Russian gas injected in month τ: J_{c,τ} · RU_{c,τ} (injections take the supply mix, assumption 3).
-- Russian share of withdrawals in month t:
-  π_{c,t} = Σ_{τ=t−12}^{t−1} J_{c,τ} · RU_{c,τ} / Σ_{τ=t−12}^{t−1} J_{c,τ}
-- So winter withdrawals carry the mix of the preceding summer. This matters for AUT and SVK. Without storage they became net exporters in winter (Φ < X), got RU = 0, and passed their stored Russian gas to neighbours as non-Russian.
-- Storage data: Eurostat STK_CHG_MG (positive = injection), checked against IC_OBS = IPRD + IMP − EXP − STK_CHG_MG (AUT Jan 2017: 1,572 vs. 1,574 mcm). Missing = no storage (CHE, BIH, UKR outside 2020–22, GBR after Oct 2020).
-
-*Step 7: aggregation to the exposure period.*
-- For any period, **flows and production are summed first, then the network is solved once** (not an average of monthly shares, which would overweight low-volume months). Storage enters as the net stock change of the period: W = max(−ΣΔstock, 0), J = max(ΣΔstock, 0), with π = the withdrawal-weighted average of the monthly π.
-- **Main exposure:** RU_i = mean of the three annual solves 2017, 2018, 2019 (annual production from nrg_cb_gas). Check: a single pooled 36-month solve (`_w1719m`) gives nearly the same values.
-- **Monthly series** `ru_sup_flow_m` (descriptive) and **trailing 3-month** `ru_sup_flow_r3` (months t−2…t solved jointly; smooths storage and net-export months). This is the basis of the realised loss for the 2SLS.
-
-*Toy example for the text (shows why the network matters).* Three countries, no storage:
-- Austria-like A: imports 80 from Russia + 20 from Norway (M = 100), production 10, exports 10 to S and 40 to I (X = 50).
-- Slovenia-like S: imports 10 from A, no production, no exports.
-- Italy-like I: imports 40 from A + 60 from Algeria (M = 100), production 5, no exports.
+*Toy example for the text* (three countries, no storage):
+- Austria-like A: imports 80 from Russia + 20 from Norway, production 10, exports 10 to S and 40 to I.
+- Slovenia-like S: imports 10 from A.
+- Italy-like I: imports 40 from A + 60 from Algeria, production 5.
 
 | | Flow method | Eurostat, A declares origins | Eurostat, A declares "not specified" (actual case) |
 | --- | --- | --- | --- |
-| A | r_A = 1, s_A = 0.80, RU_A = 0.80 · 50/60 = **0.67** | 80/110 content; supply ≈ 0.67 | **0** |
-| S | s_S = 10 · 0.8/10, RU_S = **0.80** | 10 · 80/110 / 10 = 0.73 | **0** |
-| I | s_I = 40 · 0.8/100 = 0.32, RU_I = 0.32 · 100/105 = **0.30** | ≈ 0.28 | **0** |
+| A | s_A = 0.80, RU_A = 0.80 · 50/60 = **0.67** | ≈ 0.67 | **0** |
+| S | RU_S = **0.80** | 0.73 | **0** |
+| I | s_I = 0.32, RU_I = 0.32 · 100/105 = **0.30** | ≈ 0.28 | **0** |
 
-Points the example makes: (1) the declared-origin problem in A spreads to all its customers; (2) Eurostat dilutes the transit country's content with its own production (denominator P_j + M_j instead of the gas actually re-exported); (3) with longer chains (A → S → HRV) Eurostat's one-step rule drops the Russian content completely, the inverse keeps it.
+Points: (1) the declared-origin problem in A spreads to all its customers; (2) Eurostat dilutes the transit country's content with its own production; (3) with longer chains Eurostat's one-step rule drops the Russian content, the inverse keeps it.
 
-*Eurostat's formula, for the comparison paragraph* (methodology note 29 Sep 2022; recomputed from Eurostat data in section 6 of the script):
+*Eurostat's formula* (for the comparison paragraph): num_C = M_{RU,C} + Σ_j M_{j,C} · M_{RU,j} / (P_j + M_j); import share = num_C / M_C (published); supply share = num_C · (M_C − X_C)/M_C / (M_C − X_C + P_C) (methodology).
 
-  num_C = M_{RU,C} + Σ_j M_{j,C} · M_{RU,j} / (P_j + M_j)
-  import share = num_C / M_C (this is what Eurostat publishes)
-  supply share = num_C · (M_C − X_C)/M_C / (M_C − X_C + P_C) (what the methodology describes)
+*Main text vs. appendix:* main text = assumptions 1, 2, 5, the balance equation, s = (I − A)⁻¹ b, the supply share, one sentence on storage, the toy example. Appendix = r_c, storage equations, aggregation, corridors, data fills.
 
-Differences to the flow method: declared commercial origins vs. physical flows; "not specified" = non-Russian; transit country's content = its *direct* Russian imports only (one step); no storage.
+### 3.4.4 Data
+- **IEA Gas Trade Flows**: monthly physical flows by border point, mcm, Oct 2008 – Aug 2026 (`Export_GTF_IEA_202608.xlsx`, downloaded 11 Nov 2026).
+- **ENTSOG** physical flows fill IEA gaps from 2021 only (API serves the last five years), so they do not touch the 2017–19 exposure. kWh → mcm per point, else median 0.0895 mcm/GWh.
+- Remaining gaps: mean of the same calendar month in the two previous years. Imputed share of gas entering the 35 sample countries in 2017–19: **2.2 %** (1.9 imputed + 0.3 Isaccea fill); 2019 5.5 %, 2020 9.8 %. Table `tab_flow_coverage_year/_country.tex` (`3_describe/36_flow_coverage_tables.R`).
+- **Eurostat** `nrg_cb_gasm` (monthly production, stock change), `nrg_cb_gas` (annual). All Eurostat tables frozen (`get_eurostat_frozen()`, `data/raw/eurostat/`); footnote.
 
-*What goes in the main text vs. the appendix:* main text = assumptions 1–2 and 5, the balance equation (Step 2), s = (I − A)⁻¹ b, the supply share formula (Step 4), one sentence on storage, the toy example or the AUT/SVN example. Appendix = r_c details, storage equations (Step 6), period aggregation, route-specific corridors, data fills.
+### 3.4.5 Sources and special cases (one paragraph + appendix table)
+- Russia and Belarus = Russian; Ukraine = transit node.
+- **LNG** split with Eurostat's annual Russian share of LNG imports (`nrg_ti_gas`, G3200). Fact for the descriptives: BEL, FRA, ESP imported more Russian LNG after 2022 (BEL 28 % of LNG imports in 2019 → 46 % in 2024).
+- Three corridors treated route-specifically (gas does not mix with the country's pool): Kaliningrad transit removed from LTU (74 % → 50 %, Eurostat 51 %); TurkStream TUR → BGR counted as Russian from 2020 (monthly series only); Kipi TUR → GRC counted as Azerbaijani (GRC 58 % → 52 %).
+- **Isaccea** (UKR → ROU) recorded as 0 instead of missing in five months of 2017–19 while Negru Vodă carried 700–1,500 mcm: filled with Negru Vodă × 1.046. ROU exposure 0.007 → 0.027.
+- **Fallbacks to Eurostat** (flag `ru_flow_filled`): LVA, EST (Baltic flow data unreliable), MLT, NOR, BIH. AUT's Eurostat exposure takes the flow value (`ru_eurostat_filled`).
+- **Structural zeros**: CYP, MNE (and XKX) have no gas grid and no gas use before 2022: E = 0 (`exp_zero_flag`).
+- Net exporters: RU = 0 (DNK in the base period, NOR).
 
-**3.3.3 Data**
-- **IEA Gas Trade Flows** (monthly physical flows by border entry point, mcm, Oct 2008 – Aug 2026; file `Export_GTF_IEA_202608.xlsx`, downloaded 11 Nov 2026).
-- **ENTSOG Transparency Platform** physical flows (daily, kWh/d, aggregated to months) fill IEA gaps from 2021 (API serves only the last five years). Conversion kWh → mcm calibrated per point, else median 0.0895 mcm/GWh. 20 point directions mapped (`1_download/11_entsog_flows.R`).
-- Remaining gaps: mean of the same calendar month in the two previous years (mainly 2019–2020: NLD, HUN, Russia → Ukraine). Flags per country and period: `flow_entsog_share_*`, `flow_imputed_share_*`, `flow_gaps_*`. **TODO: report the imputed share for the 2017–2019 base period in the appendix table.** ENTSOG is 0 in the base period by construction (data start 2021).
-- **Eurostat** `nrg_cb_gasm` (monthly production; stock change) and `nrg_cb_gas` (annual balance). Missing monthly production: non-producers 0; producers filled with the same calendar month of the last year with data (POL from Oct 2023, GBR from Nov 2020).
-- All Eurostat tables frozen on 18 Nov 2026 (`get_eurostat_frozen()`, `data/raw/eurostat/`), for reproducibility. Mention in a footnote.
-
-**3.3.4 Classification of sources and special cases (one paragraph + appendix table)**
-- Gas entering from **Russia or Belarus** = Russian. **Ukraine** is modelled as a normal transit node (its exports were 99.6 % Russian in 2017–2019, so the result is near-identical, but Ukraine's own production is handled correctly).
-- **LNG**: each country's LNG inflow is split with Eurostat's annual Russian share of LNG imports (`nrg_ti_gas`, G3200). GBR 2020–22 = 2019 value, 0 from 2023. Note: BEL, FRA, ESP imported *more* Russian LNG after 2022 (BEL 28 % of LNG imports in 2019 → 46 % in 2024). That is a nice fact for the descriptives.
-- Norway, North Africa, Azerbaijan, Iran and other LNG = non-Russian.
-- **Full mixing within countries** is the default (decision 12 Nov). Three corridors are treated **route-specifically** because the gas physically does not mix with the country's pool (19 Nov, switch `route_adjust`):
-  1. Kaliningrad transit BLR → LTU → RUS removed from LTU (LTU 74 % → 50 %, Eurostat 51 %).
-  2. TurkStream from Jan 2020: TUR → BGR counted as Russia → BGR (affects BGR, SRB, HUN after 2020, i.e. the monthly series, not the 2017–19 exposure).
-  3. Kipi TUR → GRC counted as Azerbaijan → GRC (GRC 58 % → 52 %).
-- Other transit pipelines (OPAL, Yamal, TAG) are not treated separately: the exposure measures the gas mix of the integrated market. Justify that in one sentence.
-- **Isaccea** (UKR → ROU) is recorded as 0 instead of N/A in five months of 2017–2019 while Negru Voda (same Trans-Balkan line) carried 700–1,500 mcm. Filled with Negru Voda × 1.046 (median ratio). ROU exposure 0.007 → 0.027 (Russian share 4 % → 16 %; Eurostat 14 %). You already have the citation about the Isaccea shutdown in Jan 2020 in your draft. Use it here.
-- **Fallbacks to Eurostat** (flag `ru_flow_filled`): LVA and EST (flow data unreliable for the Baltic system), MLT, NOR, BIH (no usable flow data). AUT's *Eurostat* exposure takes the flow value (flag `ru_eurostat_filled`).
-- **Structural zeros**: CYP, MNE (and XKX) have no gas grid and no gas use before 2022 (Eurostat imports, production and inland consumption = 0): exposure 0, flag `exp_zero_flag`.
-- Net exporters (I ≤ X): RU = 0. In the base period this is DNK (net importer only from 2020) and NOR.
-
-**3.3.5 Validation against Eurostat**
-- Compare with Eurostat's supply formula recomputed from Eurostat data (same concept). Exposure correlation flows vs. Eurostat on 34 countries: **0.993**.
-- Main differences, all explained by the two problems above:
+### 3.4.6 Validation against Eurostat
+- Exposure correlation flows vs. Eurostat (same supply concept), 34 countries: **0.993**.
 
 | Country | RU flow | RU Eurostat | Reason |
 | --- | --- | --- | --- |
@@ -242,97 +253,122 @@ Differences to the flow method: declared commercial origins vs. physical flows; 
 | HRV | 0.55 | 0.34 | transit via SVN/HUN |
 | DEU | 0.60 | 0.46 | "not specified" imports |
 | SWE | 0.18 | 0.03 | via DNK/DEU |
-| CZE | 0.65 | 0.97 | flows: part of supply via DEU/NOR mix; check and explain |
+| CZE | 0.65 | 0.97 | ⚠️ to explain |
 
-- Include a scatter of flow vs. Eurostat exposure with the 45° line (you have comparison maps in `3_describe/31_maps.R`).
-- Main measure = flows; Eurostat = robustness. Reasons: covers CHE, fixes AUT, handles multi-step transit, consistent monthly series for the realised loss.
+- Main measure = flows; Eurostat = robustness (flows cover CHE, fix AUT, handle multi-step transit).
+- Figure: flow vs. Eurostat scatter with 45° line (`3_describe/34_russian_exposure_figures.R`, `ru_share_flows_vs_eurostat`).
 
-### 3.4 Base period 2017–2019
-
-- Three years to smooth weather, hydro and storage years.
-- Stops before 2020 (COVID demand collapse) and 2021 (prices already rising, Gazprom held back storage filling in autumn 2021: anticipation).
-- Alternative windows as robustness (`exposure_flow_<w>`): 2019–21, 2021, Feb 2021 – Jan 2022.
-
-### 3.5 Distribution of E_i (main sample, 35 countries)
-
-- Mean 0.060, SD 0.084, 5 exact zeros (CHE, CYP, DNK, MNE, NOR), several near zero (MLT, SWE, BIH, EST).
-- Top: LVA 0.41 (Eurostat fallback; RU = 1, G = 0.41), HUN 0.20, ITA 0.19, GRC 0.16, MKD 0.15, TUR 0.13, AUT 0.12, HRV 0.11, DEU 0.08, SVK 0.08.
-- Point out the **two sources of variation**: high Russian share but little gas power (FIN, BGR, SVK, CZE, EST) vs. a lot of gas power but little Russian gas (NLD, IRL, GBR, ESP, MLT). E_i is high only where both are high (HUN, ITA, GRC, LVA).
-- LVA has by far the largest value. Mention that leave-one-out will show whether it drives results.
-- Show: a bar chart or map of E_i, and a scatter of RU_i vs. G_i with E_i iso-curves (strong figure).
+### 3.4.7 Distribution of E_i (35 countries)
+- Mean 0.060, SD 0.084. Exact zeros: CHE, CYP, DNK, MNE, NOR; near zero: MLT, SWE, BIH, EST.
+- Top: LVA 0.41 (Eurostat fallback, RU = 1, G = 0.41), HUN 0.20, ITA 0.19, GRC 0.16, MKD 0.15, TUR 0.13, AUT 0.12, HRV 0.11, DEU 0.08, SVK 0.08.
+- Two sources of variation: high RU but little gas power (FIN, BGR, SVK, CZE, EST) vs. much gas power but little Russian gas (NLD, IRL, GBR, ESP, MLT).
+- Correlations: cor(G, E) = 0.29, cor(E, Cap) = −0.26. So part 2 has variation in E beyond G, which is what β4 needs.
+- LVA is by far the largest; leave-one-out will show whether it drives results.
 
 ---
 
-## 4. Controls
+## 3.5 Prices, marginal costs and the gas–coal switch (short version; details in `methods_chapter_notes.md` §3.4)
 
-All pre-war controls are 2017–2019 averages and enter interacted with time (they are absorbed by country fixed effects otherwise):
-
-| Variable | Definition | Source | Why |
-| --- | --- | --- | --- |
-| `coal_share_gen_pre` | coal share of generation | Eurostat nrg_bal_peh (Ember fallback) | coal-heavy systems decarbonise differently (convergence) |
-| `ren_share_gen_pre` | renewables share | same | renewables trend |
-| `solid_cap_share_pre` | (coal + multi-fuel solid/liquid/gas units) / total net capacity | Eurostat nrg_inf_epc | capacity to switch to coal. C0000 alone misses plants reported as multi-fuel (IT, CZ, HU, IE). Coal-only share as robustness. Includes oil shale (EST) and peat in multi-fuel categories |
-| `coal_share_ru_pre` | Russian share of coal imports | Eurostat nrg_ti_sff | EU coal import ban (agreed Apr 2022, effective Aug 2022) is a separate shock. 0 for countries without coal imports |
-| `oil_share_ru_pre` | Russian share of oil imports | Eurostat nrg_ti_oil | robustness / placebo |
-| gas share × time | G_i alone × time | | separates the Russian component of E_i from the general gas-price shock (all gas users faced the price spike). **Important for identification; mention here, explain in methods** |
-
-Weather (monthly, ERA5 energy indicators, Copernicus C3S `sis-energy-global-reanalysis`, country level, version 1_00, Jan 2010 – Oct 2026):
-- HDD, CDD (demand)
-- Onshore wind capacity factor (reference turbine 6 MW, 135 m hub height; chosen for the longer time span. The older 2.5 MW / 100 m series correlates at 0.975)
-- Solar PV capacity factor
-- Installed-capacity-weighted precipitation (IWP, proxy for hydro). It is 0 for countries without hydro capacity (DNK, EST, HUN, NLD, MLT, CYP; flag `precip_zero_fill`). That is by construction, not missing.
-- EDD not used (collinear with HDD + CDD).
-- **Delete the raw CDS API request from your draft.** One sentence plus a footnote with the dataset name and turbine spec is enough. The request goes in the appendix at most.
-
-Hand-coded policy indicators (sources in `docs/sources.md`; TODO: exact URLs):
-- `ets`: power sector under the EU ETS (EU-27 + NOR; GBR until Dec 2020, UK ETS afterwards; CHE from Jan 2020 through the linking agreement).
-- `iberia_cap`: Iberian exception, ESP and PRT, Jun 2022 – Dec 2023: gas price cap for power, which makes gas power cheaper. Robustness: drop ESP/PRT or control.
-- `eu27`, `pipeline_ru` (direct pipeline link to RUS/BLR: DEU, POL, LTU, LVA, EST, FIN, TUR), `pipeline_ru_ukr` (+ SVK, HUN, ROU) as a simple alternative exposure.
+- **Prices** (as L&K 2026): daily closes of the ICE Dutch TTF front-month gas future (EUR/MWh), API2 CIF ARA front-month coal (USD/t) and EU emission allowances (EUR/t), investing.com, 2015–2024. API2 converted with the ECB USD/EUR reference rate of the same day. Days without a quote: last close carried forward, flagged (`*_filled`).
+- **Marginal cost** per fuel and country: MC_{f,i,t} = (p_{f,t} + η_f · p^{EUA}_t) / ρ_{f,i} (L&K eq. 1). η gas 0.2008, hard coal 0.3382 tCO2/MWh_th; coal 6,000 kcal/kg NAR = 6.978 MWh_th/t. TTF not converted from gross to net calorific value (as L&K; name it). Lignite not in the formula.
+- **Efficiencies ρ**: Eurostat electricity-only plants 2017–19 (if ≥ 50 % of the fuel's power and ≥ 1 TWh/yr), else L&K country value, else L&K mean (`2_build/23_efficiency.R`).
+- **Switch** gas_dearer_it = 1(MC_gas > MC_coal) (L&K eq. 2); **spread** = MC_gas − MC_coal (EUR/MWh_el).
+- **Numbers:** share of country-days with gas dearer than coal: 2015 100 %, 2016 88 %, 2017 75 %, 2018 88 %, **2019 16 %, 2020 3 %**, 2021 58 %, **2022 98 %**, 2023 32 %, 2024 32 %. Spread median +2 EUR/MWh_el, max +582. That 2022 is almost constant is the reason the mechanism design needs the within-year variation and the main design the crisis comparison (methods chapter).
 
 ---
 
-## 5. Data quality and limitations (collect in one subsection)
+## 3.6 Weather and other controls
 
-1. ci_gen = fixed lifecycle factors × fuel mix. It captures fuel switching only, not efficiency or upstream methane (e.g. more LNG, which has higher upstream emissions: your LNG point goes **here**, as something the outcome does *not* capture).
-2. Production-based CI. Electricity imports are not counted (leakage check with the net import share).
-3. Ember zero-fills and estimates. SRB gas, SWE "other fossil" 0, and GBR coal capacity to check.
-4. Flow data: imputation in 2019–2020, Baltic and small countries from Eurostat. Full mixing assumption (except three corridors).
-5. Russian LNG from annual declared origins.
-6. E_i measures the assigned dose, not the realised loss (HUN, AUT, SVK kept Russian gas). This motivates reduced form + 2SLS.
-7. Pre-trends differ by exposure group (convergence of high-CI countries). Not a data problem, but the descriptives should show it, and the methods chapter addresses it.
-8. GBR `ets` = 0 from 2021 although the UK ETS exists, and 4 of the 8 near-zero countries are outside the EU ETS. Mention when discussing the control group.
-9. Some countries have high net electricity imports (LUX 79 % of demand, LTU 73 %), so their generation CI says little about consumption.
+### 3.6.1 Daily weather (decision 8 Dec, built 10 Dec; `2_build/27_weather_daily.R`)
+
+| Variable | Source | How daily |
+|---|---|---|
+| Wind (onshore, 6 MW turbine, 135 m hub height), solar PV capacity factors | Copernicus C3S `sis-energy-global-reanalysis`, country level | published daily |
+| HDD, CDD | ERA5 daily mean 2 m temperature, 0.25° grid (`derived-era5-single-levels-daily-statistics`) | rebuilt with the C3S definition, then weighted to countries |
+| Precipitation (IWP, hydro-capacity weighted) | C3S, monthly only | monthly value on every day of the month |
+
+- **Degree days:** C3S definition (Product User Guide, "Electricity and Energy Demand Models" 2.1, https://confluence.ecmwf.int/x/rGYEJQ): HDD = 18 − T if T < 15 °C, CDD = T − 21 if T ≥ 24 °C, T = daily mean per grid cell. Weight per cell = C3S country mask (area share in the country) × C3S population weight. Why per cell: degree days of an average temperature are not the average of degree days.
+- **Check:** daily values summed to months vs. monthly C3S HDD/CDD, 36 countries × 120 months: correlation 1.000, mean difference below 0.1 degree days (`output/tables/checks/hdd_cdd_daily_vs_c3s.csv`). One sentence in the text, table in the appendix.
+- **IWP stays monthly:** C3S does not disaggregate it ("disaggregating n-month accumulations to a daily scale would be artificial", https://confluence.ecmwf.int/x/3WYEJQ); hydro depends on rain over past months. 0 for countries without hydro (DNK, EST, HUN, NLD, MLT, CYP, XKX; flag `precip_zero_fill`): by construction, not missing.
+- One sentence plus a footnote with dataset names and turbine spec; no API requests in the text.
+
+### 3.6.2 Pre-war country characteristics (robustness, interacted with time)
+| Variable | Definition | Source |
+| --- | --- | --- |
+| `coal_share_gen_pre` | coal share of generation | Eurostat nrg_bal_peh |
+| `ren_share_gen_pre` | renewables share | same |
+| `coal_share_ru_pre` | Russian share of coal imports (EU coal import ban Aug 2022 is a separate shock) | Eurostat nrg_ti_sff |
+| `oil_share_ru_pre` | Russian share of oil imports | Eurostat nrg_ti_oil |
+
+### 3.6.3 Policy indicators (hand-coded; robustness)
+- `iberia_cap`: Iberian gas price cap for power, ESP and PRT, Jun 2022 – Dec 2023. Robustness: drop ESP, PRT (and GRC, which also capped prices) as L&K do.
+- `ets` (EU ETS coverage; GBR UK ETS from 2021 is coded 0, name it), `eu27`, `pipeline_ru`, `pipeline_ru_ukr`.
+- Sources in `docs/sources.md` (exact URLs still TODO).
 
 ---
 
-## 6. Tables and figures for the chapter
+## 3.7 Data quality and limitations (one subsection)
 
-- **Table 1: Data sources** (from `docs/sources.md`): variable, source, frequency, coverage.
-- **Table 2: Exposure by country**: RU_i (flow, Eurostat), G_i, E_i, CI pre-war and 2023, flags (fallback, short pre-period). The numbers are in the panel; one call to `country_vars.rds`.
-- **Table 3: Summary statistics** (main sample, 2015–2024, pre/post split).
-- Fig: map or bar chart of E_i; scatter RU_i vs. G_i; flow vs. Eurostat scatter; pipeline flow map (`3_describe/32_pipeline_maps.R`) as a motivation figure for the network method; CI over time by exposure group (fig 4–8 in `3_describe/34_russian_exposure_figures.R`).
+1. CI = fixed lifecycle factors × fuel mix: captures fuel switching only, not efficiency or upstream methane (more LNG after 2022 is *not* captured).
+2. Production-based CI; electricity imports not counted.
+3. Daily coverage: ENTSO-E misses small plants (NLD 91 % of generation, gap growing with solar), CHE poorly covered, MKD and AUT unexplained gaps to Ember; robustness without these countries.
+4. Missing in the daily data: MLT entirely, CYP after Jun 2022, MNE 49 and BIH 2 days with zero reported generation (CI missing).
+5. ENTSO-E "Other" allocated following Ember; NLD split by pre-war shares (fixed over time).
+6. Flow data: imputation mainly 2019–2020 (2.2 % of base-period volume), Baltic and small countries from Eurostat, full mixing except three corridors; Russian LNG from annual declared origins.
+7. E_i is the assigned dose, not the realised loss.
+8. Cap_i: multi-fuel units counted as switching capacity although they can also burn gas; GBR and CHE from a different source.
+9. Days in UTC, not local time.
+10. High net electricity imports in some countries (LUX 79 % of demand, LTU 73 %), so their generation CI says little about consumption.
 
 ---
 
-## 7. Things to fix in the current draft (`writing/thesis/data.md`)
+## 3.8 Descriptive statistics and figures
 
-- "intensity varies over time capturing technical developments" and "gas emissions fixed for 2017": wrong. Factors are constant per country and fuel across all years.
-- "my fixed intensity per source likely overestimates": contradicts your own earlier sentence ("ambiguous"). Pick the version in section 2 above.
+**Numbers to quote (daily panel, 34 countries, 2015–2024)**
+- Daily CI: mean 347, median 312, SD 238, min 0, max 1,089 g/kWh.
+- Generation-weighted CI of all countries by year: 2015 355 · 2016 346 · 2017 352 · 2018 339 · 2019 306 · 2020 283 · 2021 298 · **2022 312** · 2023 267 · 2024 243 g/kWh. So 2022 interrupts the falling trend (+14 on 2021) and the fall resumes in 2023.
+- Country examples, CI 2017–19 → 2022 → 2023: POL 881 → 797 → 714; DEU 445 → 436 → 382; ITA 392 → **406** → 350; BGR 513 → **543** → 401; NLD 515 → 462 → 408; GRC 583 → 395 → 343; ESP 283 → 211 → 158; HUN 313 → 254 → 227; CZE 544 → 501 → 454; AUT 151 → 139 → 96.
+
+**Tables**
+- Table 1: data sources (variable, source, frequency, coverage) from `docs/sources.md`.
+- Table 2: country characteristics: G_i, Cap_i, RU_i (flow, Eurostat), E_i, CI pre-war, 2022, 2023, daily coverage, flags. 🔨 to update with Cap_i and daily CI (`3_describe/35_data_chapter_tables.R`, currently monthly).
+- Table 3: summary statistics of the daily panel (CI, generation, weather, prices, MC, spread, switch), pre-war vs. 2022. 🔨 to build.
+
+**Figures (exist)**
+- `country_daily/daily_ci_all_countries.pdf`: daily CI of all countries, sorted by G (main descriptive figure).
+- `country_daily/daily_ci_check.pdf`: validation against Ember (appendix).
+- `country_daily/<ISO3>.pdf`: country pages (appendix or online).
+- E_i: `exposure_by_country`, `ru_share_vs_gas_share`, `ru_share_flows_vs_eurostat` (`3_describe/34`, `35`); pipeline flow maps (`3_describe/32`) as motivation for the network method.
+
+**Figures (to build, suggestions)**
+- G_i × Cap_i scatter with country labels (shows the small high-high cell).
+- Share of days with gas dearer than coal by year, or the spread over time with the 2022 spike.
+
+---
+
+## 4. Things to check in your current draft (Overleaf)
+
+- Framing: the treatment of the main part is now G_i and Cap_i; E_i is part 2. The old draft was written for E_i as the treatment.
+- Monthly → daily: the outcome is now the daily CI from ENTSO-E × Ember factors; Ember monthly is the comparison.
+- Emission factors are constant over time per country and fuel ("varies over time capturing technical developments" is wrong).
+- Measurement error: one conclusion (ambiguous in levels), not "overestimates".
 - "Blabla et al.": find the plant-level heterogeneity citation.
-- The s_c formula with d_j = "j's direct Russian imports / j's imports" is the old one-step version. Replace it with the network version (s = (I − A)⁻¹ b) and the supply-share formula.
-- "since the IEA has many missing values, I reconstruct from ENTSOG": ENTSOG only from 2021, so it does not touch the 2017–2019 exposure. Say that.
-- "This partly ignores storage": no longer true; storage is in the model since 23 Nov.
-- "multiplied by the overall net import dependency": correct, but write it as the formula RU = s · (I − X)/(I − X + P).
-- G_i now comes from Eurostat, not Ember. Update.
-- The paragraph about third-country origins (Russia, Algeria, Qatar, US, Nigeria counted as origin): fine, keep it short.
-- Remove the bold ChatGPT-style sentence in the gas part and the raw CDS request.
-- Sections "Gas Variable", "Gas Consumption", "Caps", "Solar/Wind Capacities" are empty. Gas consumption / capacities are not in the panel as controls. Either drop the headings or decide whether you need them.
+- s_c formula: replace the one-step version (d_j) with s = (I − A)⁻¹ b and the supply share.
+- ENTSOG only from 2021, so it does not affect the 2017–19 exposure.
+- Storage is in the network model (since 23 Nov).
+- G_i from Eurostat, not Ember.
+- Capacity: `solid_cap_share` → Cap_i with peat and oil.
+- Weather: daily, degree days rebuilt; no raw CDS request in the text.
 
-## 8. Open items before the chapter is final
+## 5. Open items before the chapter is final
 
-- [ ] CHE gas share (G = 0 in Ember): BFE data or explicit treatment
+- [ ] **MLT** has no daily data: alternative source or monthly only (highest G and Cap)
+- [ ] **CYP** after Jun 2022: alternative daily source (you)
+- [ ] **MNE** zero-generation days: check whether to treat as missing (they already give CI = NA)
+- [ ] **CHE** G = 0 (Ember fallback): BFE data or explicit treatment
+- [ ] **NLD** daily coverage gap growing after 2021: robustness without NLD, or note
+- [ ] MKD (+74) and AUT (+15) gaps to Ember: cause
 - [ ] CZE flow vs. Eurostat gap (0.65 vs. 0.97): explain
-- [ ] Imputed share of flows in 2017–2019 per country (appendix table)
-- [ ] Policy indicator sources: exact URLs and dates
-- [ ] Ember download date in `docs/sources.md` (still TODO)
-- [ ] Data Cleaning Log Claude Doc: Step 15 not yet added
+- [ ] Load and flows download (demand, net imports)
+- [ ] Table 2 update and Table 3 (daily summary statistics)
+- [ ] Policy indicator sources: exact URLs; Ember download date in `docs/sources.md`
