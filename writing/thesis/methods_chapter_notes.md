@@ -1,6 +1,6 @@
 # Methods and new data sections: writing notes
 
-Prepared 8 Dec 2026 for the write-up on **Thu 10 Dec**. Built from `docs/decisions_log.md` (German, with full reasoning), `docs/planning/thesis_outline.md` and the scripts named below. Design freeze until the write-up: new ideas go to the idea list in the outline, not into the design.
+Prepared 8 Dec 2026 for the write-up on **Thu 10 Dec**; status updated 10 Dec. Built from `docs/decisions_log.md` (German, with full reasoning), `docs/planning/thesis_outline.md` and the scripts named below. Design freeze until the write-up: new ideas go to the idea list in the outline, not into the design.
 
 How to read each block:
 - **Decision**: what we do.
@@ -17,18 +17,20 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 
 | Section | Decision | Code | Status |
 |---|---|---|---|
-| 3.1 Outcome | Daily CI = ENTSO-E generation × Ember lifecycle factors | `1_download/14_entsoe_generation.py` → `01g_...` (daily CI) | ✅ download running / 🔨 CI |
-| 3.1 Mapping | ENTSO-E types → Ember categories | `01g_...` | 🔨 open decision 1 |
+| 3.1 Outcome | Daily CI = ENTSO-E generation × Ember lifecycle factors (TUR: EPİAŞ, GBR: NESO) | `1_download/14`–`16` → `2_build/26_daily_ci.R` | ✅ 10 Dec |
+| 3.1 Mapping | ENTSO-E types → Ember categories; "Other" as Ember allocates it | `2_build/26_daily_ci.R` (`map_type`, section 3) | ✅ decided 10 Dec |
 | 3.2 G_i | Pre-war gas share of generation, Eurostat nrg_bal_peh, 2017–19 | `2_build/22_monthly_panel.R` §4.1, `build_country_vars()` | ✅ |
-| 3.2 Cap_i | All fossil capacity dirtier than gas / total capacity, 2017–19 | `2_build/22_monthly_panel.R` §1.5, §5.2 | 🔨 add oil-only + peat-only; fill GBR, CHE |
+| 3.2 Cap_i | All fossil capacity dirtier than gas / total capacity, 2017–19 | `2_build/22_monthly_panel.R` §1.5, §5.1b, §5.2 (`cap_dirty_share_pre`); GBR, CHE from `1_download/18_entsoe_capacity.py` | ✅ 10 Dec |
 | 3.3 E_i | RU_i × G_i, gas network solve with storage | `2_build/21_gas_network.R` (`solve_network()`, `solve_months()`) | ✅ |
 | 3.4 Prices | TTF, API2, EUA daily, carry-forward, ECB USD/EUR | `2_build/24_prices.R` (`read_investing()`) | ✅ |
 | 3.4 ρ | Eurostat electricity-only plants, else L&K country, else L&K mean | `2_build/23_efficiency.R` (`pick_rho()`) | ✅ |
 | 3.4 MC, switch, spread | MC_f = (p_f + η_f p_EUA)/ρ_f | `2_build/25_marginal_costs.R` | ✅ |
 | 3.5 Wind, solar | Daily capacity factors, C3S ADM0 | `1_download/12_era5_download.py` | ✅ downloaded |
-| 3.5 Degree days | C3S definition rebuilt daily from gridded t2m + C3S pop weights | `1_download/13_era5_t2m_grid.py` → R step | ✅ download running / 🔨 R |
-| 3.5 Hydro | Monthly IWP value on every day of the month | daily weather script | 🔨 |
-| 3.6 Daily panel | country × day, all of the above | `02b_build_daily_panel.R` | 🔨 |
+| 3.5 Degree days | C3S definition rebuilt daily from gridded t2m + C3S pop weights | `1_download/13_era5_t2m_grid.py` → `2_build/27_weather_daily.R` | ✅ 10 Dec, check passed |
+| 3.5 Hydro | Monthly IWP value on every day of the month | `2_build/27_weather_daily.R` | ✅ |
+| 3.6 Daily panel | country × day, all of the above | `2_build/28_daily_panel.R` → `daily_panel.rds` | ✅ 10 Dec (joins only; K_t and samples not yet) |
+| 3.6 Samples | same runs on several samples; unequal series lengths allowed; CYP kept (alternative source searched) | estimation script | ✅ decided 10 Dec |
+| (mechanism) | Load and cross-border flows (demand, net imports) | `1_download/17_entsoe_load_flows.py` | ⏳ download slow (server errors) |
 | 4.1 Main design | Spec A: G × Cap × crisis | estimation script | 🔨 (14–18 Dec) |
 | 4.2 Trends | none + pre-test; pre-war trends + HonestDiD as robustness | estimation script | 🔨 |
 | 4.3 Mechanism | L&K switch, country × year FE; binned spread | estimation script | 🔨 |
@@ -88,10 +90,25 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 - **Why**: the outcome is carbon intensity, not coal generation. Every switch from gas to a dirtier fuel raises it, so oil shale (EST), peat (FIN, IRL) and oil (islands) count too. This is deliberately broader than L&K (2026, Section 3.1), who count only hard coal and lignite because their outcome is coal generation.
 - **Name**: multi-fuel units that can also burn gas sit on both sides; kept, since switching inside one plant is also switching.
 - **Sample**: all 35 countries (L&K select 6 by an ex-ante rule; here Cap_i is a variable whose effect is estimated, not a selection criterion).
-- **Code**: 🔨 `2_build/22_monthly_panel.R` §1.5 (add P1000 peat-only and oil-only categories), §5.2; fill GBR and CHE (sources: ENTSO-E installed capacity 2019, DUKES, BFE).
-- **Numbers**: cor(G, Cap) (was −0.39 with the old measure); countries high in both.
+- **Code**: ✅ `2_build/22_monthly_panel.R` §1.5 (P1000 added), §5.1b, §5.2 → `cap_dirty_share_pre`. Formula: (C0000 + P1000 + O4000 + SF_LF + SF_G3000 + SF_LF_G3000) / TOTAL. LF_G3000 (liquid + gas) not included. GBR and CHE from ENTSO-E installed capacity 2017–19 (`1_download/18_entsoe_capacity.py`, flag `cap_from_entsoe`): GBR 0.110; CHE 0 (ENTSO-E lists only hydro and nuclear).
+- **Check for the text**: ENTSO-E vs Eurostat on the 31 countries with both: correlation 0.971, mean difference −0.004.
+- **Numbers**: highest Cap CYP 0.84, MLT 0.81 (oil), EST 0.75, POL 0.72, CZE 0.60; cor(G, Cap) = −0.04 (old solid-fuel measure −0.39).
+
+## 3.1 Update: ENTSO-E "Other" (evidence for decision 1, 10 Dec)
+
+- ENTSO-E "Other" = generation the operator did not assign to a fuel. Compared with Ember per fuel, 2017–19 annual means: in most countries "Other" equals the ENTSO-E shortfall against Ember in exactly one fuel, which shows how Ember allocates it.
+  - ITA: Other 55.0 TWh (21.7 %) = gas gap 55.0 TWh → gas (CHP plants).
+  - SWE: 8.5 TWh (5.5 %) = bioenergy gap 8.5 → bioenergy (biomass CHP).
+  - BEL, SVK, LVA, LTU, HUN, SRB: = other fossil gap → other fossil.
+  - NLD: 35.5 TWh (32.9 %), spread over gas 21.3, coal 4.6, bio 4.3, other ren. 3.2, other fossil 1.6 (Ember uses CBS for NLD).
+  - "Other renewable" (CZE, SVK, HUN, HRV) = other renewables gap exactly.
+- **Decision (10 Dec)**: follow Ember's implied allocation per country: ITA → gas, SWE → bioenergy, NLD split by its positive 2017–19 gaps in gas, coal, bioenergy, other fossil and other renewables (gas 0.61, hard coal 0.13, bio 0.12, other ren. 0.09, other fossil 0.05; solar/wind gaps excluded, they are small plants ENTSO-E does not record), rest → other fossil. Source: Ember data themselves + methodology.
+- **Effect on the monthly validation** (mean CI difference to Ember): SWE +22 → −0.1, ITA +46 → +17 (cor 0.925 → 0.998), NLD +154 → +71 g/kWh (rest: ENTSO-E covers only 91 % of Dutch generation). MKD (+74) and AUT (+15) unchanged, so not caused by "Other"; cause open, to name.
 
 ## 3.5 Update: daily weather
+
+- **Built 10 Dec** (`2_build/27_weather_daily.R` → `weather_daily.rds`, 36 countries, 2015–2024). Weight per grid cell = C3S mask (area share of the cell in the country) × C3S population weight, normalised per country.
+- **Check passed**: daily HDD/CDD summed to months vs the monthly C3S series: correlation 1.000 in all 36 countries, mean difference < 0.1 degree days (`output/tables/checks/hdd_cdd_daily_vs_c3s.csv`). So the rebuild reproduces C3S's own aggregation; one sentence in the text, table in the appendix.
 
 - **Wind and solar**: daily onshore wind (6 MW turbine, 135 m hub height, as the monthly data) and solar PV capacity factors, C3S `sis-energy-global-reanalysis`, country level. ✅ downloaded 8 Dec (Jan 2010 – Oct 2026).
 - **Degree days**: C3S publishes HDD/CDD only monthly. Rebuilt daily with the C3S definition: HDD = 18 − T if T < 15 °C, else 0; CDD = T − 21 if T ≥ 24 °C, else 0; T = daily mean 2 m temperature per grid cell; population-weighted to countries with the C3S weights and mask.

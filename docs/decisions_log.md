@@ -393,3 +393,61 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
 - ENTSO-E-Download abgeschlossen: 303 Dateien. Zweiter Durchlauf:
   FIN 2015, GBR 2015, HUN 2018 über den Monats-Fallback (ok_monthwise),
   SVN 2023 ok, MLT 2021 no_data.
+
+## Entscheidung 2: Stichprobe der Tagesdaten (10. Dez 2026)
+- Keine einheitliche Länge erzwingen: dieselben Schätzungen laufen auf
+  mehreren Stichproben (z. B. alle Länder mit ihren verfügbaren Tagen,
+  balanciert, ohne kurze Reihen). Unterschiedliche Reihenlängen (HRV ab
+  2019, BIH ab 2017, SRB ab Dez 2016, MKD ab Mai 2016, XKX nur 2021-22)
+  sind deshalb kein Ausschlussgrund. Genaue Stichprobenliste beim
+  Schätzschritt festlegen.
+- CYP (ENTSO-E endet Juni 2022): soll in den Daten bleiben; der Nutzer
+  sucht selbst eine alternative Tagesquelle (z. B. Netzbetreiber TSO
+  Cyprus).
+
+## Tageswetter gebaut (10. Dez 2026)
+- 2_build/27_weather_daily.R -> weather_daily.rds (36 Länder, 2015-2024).
+  HDD/CDD täglich aus dem t2m-Gitter, Gewicht je Zelle = C3S-Maske
+  (Flächenanteil) x C3S-Bevölkerungsgewicht, normiert je Land.
+- Prüfung: Tageswerte zum Monat summiert vs. monatliche C3S-HDD/CDD:
+  Korrelation 1,000 in allen 36 Ländern, mittlere Abweichung < 0,1
+  Gradtage (output/tables/checks/hdd_cdd_daily_vs_c3s.csv). Die
+  Gewichtung entspricht damit der von C3S.
+- 2_build/28_daily_panel.R -> daily_panel.rds: daily CI + Wetter + Preise/
+  Grenzkosten + Ländervariablen (nur Joins; Krisenindikator und
+  Stichprobe noch nicht).
+- 17_entsoe_load_flows.py auf Monatsabfragen umgestellt (Jahresabfragen
+  bekamen HTTP 599 und hingen in 60-s-Wiederholungen).
+
+## Entscheidung 1: ENTSO-E "Other" -> Ember-Kategorien (10. Dez 2026)
+- Befund (Jahresmittel 2017-19, Ember minus ENTSO-E je Brennstoff): ENTSO-E
+  "Other" entspricht in den meisten Ländern genau der Lücke in einem
+  Brennstoff, also Embers eigener Zuordnung. ITA 55,0 TWh = Gaslücke (KWK
+  auf Gasbasis), SWE 8,5 TWh = Bioenergielücke, BEL/SVK/LVA/LTU/HUN/SRB =
+  Lücke bei Other fossil. NLD (Ember nutzt CBS) ist gemischt.
+  "Other renewable" = Other renewables in allen Ländern.
+- Entscheidung: Ember folgen. ITA -> Gas, SWE -> Bioenergy, NLD aufgeteilt
+  nach den positiven Lücken 2017-19 bei Gas, Kohle, Bioenergie, Other fossil,
+  Other renewables (Gas 0,61, Steinkohle 0,13, Bio 0,12, Other ren. 0,09,
+  Other fossil 0,05; Solar- und Windlücken nicht, die sind fehlende
+  Kleinanlagen), alle anderen -> Other fossil.
+- Wirkung auf die Monatsprüfung (mittlere Abweichung CI zu Ember):
+  SWE +22 -> -0,1; ITA +46 -> +17 (Korrelation 0,925 -> 0,998);
+  NLD +154 -> +71 g/kWh. Rest-NLD: ENTSO-E erfasst nur 91 % der
+  Erzeugung (fehlende kleine Solar-/Windanlagen). MKD (+74) und AUT (+15)
+  unverändert: nicht durch "Other" verursacht, Ursache offen.
+- Code: 2_build/26_daily_ci.R, Abschnitt 3.
+
+## Cap_i gebaut (10. Dez 2026)
+- cap_dirty_share = (C0000 + P1000 + O4000 + SF_LF + SF_G3000 +
+  SF_LF_G3000) / TOTAL, Eurostat nrg_inf_epc, Mittel 2017-19
+  (Variable cap_dirty_share_pre). LF_G3000 (flüssig + Gas) nicht enthalten.
+  Ölschiefer (EST) steckt in den SF-Kategorien.
+- GBR und CHE aus ENTSO-E installierter Leistung (A68, 2017-19,
+  1_download/18_entsoe_capacity.py), Flag cap_from_entsoe. GBR 0,110.
+  CHE: ENTSO-E meldet nur Wasser und Kernkraft -> 0.
+- Prüfung ENTSO-E vs. Eurostat für 31 Länder mit beiden: Korrelation 0,971,
+  mittlere Differenz -0,004 (größte: HRV +0,13, CZE -0,12, MKD +0,11).
+- Neu hoch: CYP 0,84 und MLT 0,81 (Ölkraftwerke). cor(G, Cap) = -0,04
+  (alte Feststoffkapazität: -0,39). Alle übrigen Panelvariablen unverändert
+  (all.equal TRUE). solid_cap_share_pre bleibt zum Vergleich.

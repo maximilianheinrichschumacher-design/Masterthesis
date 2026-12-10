@@ -1,4 +1,4 @@
-# Thesis outline and road map (as of 8 Dec 2026)
+# Thesis outline and road map (as of 10 Dec 2026)
 
 *The Carbon Cost of Gas Dependence: Evidence from Europe's 2022 Energy Crisis*
 
@@ -53,8 +53,8 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 
 ## 4. Open decisions (in this order)
 
-1. **Mapping ENTSO-E production types → Ember categories** (incl. pumped storage consumption). Draft from Ember methodology → you decide.
-2. **Sample rule** for the daily data (after the ENTSO-E coverage table).
+1. ~~Mapping ENTSO-E → Ember~~ decided 10 Dec: follow Ember's implied allocation of "Other" (ITA → gas, SWE → bioenergy, NLD split by 2017–19 gaps, rest → other fossil).
+2. ~~Sample rule~~ decided 10 Dec: same runs on several samples; unequal series lengths allowed; CYP kept (user searches an alternative daily source).
 3. ~~Outcome(s)~~ decided 7 Dec (see above).
 4. ~~How Cap_i and G_i enter~~ decided 8 Dec: A (continuous G × Cap × crisis, centred) main, C (median group dummy, thresholds varied) robustness; Cap = all fossil capacity dirtier than gas / total capacity; all 35 countries. Open before estimation: country-specific 2022 shocks (FRA nuclear, drought).
 4b. ~~Daily ERA5~~ decided 8 Dec: wind/solar daily (downloaded); degree days rebuilt daily from gridded 2m temperature with C3S thresholds and population weights; IWP monthly value assigned to each day.
@@ -71,20 +71,21 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 |---|---|---|
 | Monthly panel (Ember, Eurostat, gas network, weather) | `01a`, `01`, `01b`, `2_build/22_monthly_panel.R` | done |
 | ENTSO-E download | `1_download/14_entsoe_generation.py` | done 8 Dec (303 files; MLT 2021 no data) |
-| Cap_i rebuild: add oil-only and peat-only plants; fill GBR, CHE | `2_build/22_monthly_panel.R` | next (8 Dec) |
-| Daily weather: wind/solar daily (done), IWP monthly per day | new (`01i_weather_daily.R`) | next |
-| Daily degree days from gridded t2m + C3S pop weights; check vs monthly C3S | `1_download/13_era5_t2m_grid.py` (running), R step new | after download |
+| Cap_i rebuild: add oil-only and peat-only plants; fill GBR, CHE | `2_build/22_monthly_panel.R`, `1_download/18_entsoe_capacity.py` | done 10 Dec (`cap_dirty_share_pre`; ENTSO-E vs Eurostat cor 0.971) |
+| Daily weather: wind/solar daily, IWP monthly per day | `2_build/27_weather_daily.R` | done 10 Dec |
+| Daily degree days from gridded t2m + C3S pop weights; check vs monthly C3S | `1_download/13_era5_t2m_grid.py`, `2_build/27_weather_daily.R` | done 10 Dec (cor 1.000 all countries) |
 | Efficiencies ρ | `2_build/23_efficiency.R` | done |
 | Daily prices + ECB | `2_build/24_prices.R` | done |
 | Marginal costs, switch, spread | `2_build/25_marginal_costs.R` | done |
 | ENTSO-E coverage table | (first look 8 Dec, in chat) | done |
 | TUR from EPİAŞ, GBR from NESO (2015–2024) | `1_download/15_epias_generation.py`, `16_neso_gbr_generation.py` | done 8 Dec (TUR = Ember; GBR ~0.88 of Ember, GB only) |
-| ENTSO-E → daily generation by Ember category, daily CI | `2_build/26_daily_ci.R` | **provisional** 8 Dec (draft mapping, 'Other' → Other fossil); final after decision 1 |
-| Validation: daily CI → monthly vs Ember `ci_gen` | in `26_daily_ci.R` → `output/tables/checks/daily_ci_vs_ember.csv` | done 8 Dec: ≤ 2 g/kWh for most; NLD +154, MKD +74, ITA +46, SWE +22, AUT +15 ('Other'); CHE, CYP, XKX poor |
+| ENTSO-E → daily generation by Ember category, daily CI | `2_build/26_daily_ci.R` | done 10 Dec (decision 1 mapping) |
+| Validation: daily CI → monthly vs Ember `ci_gen` | in `26_daily_ci.R` → `output/tables/checks/daily_ci_vs_ember.csv` | 10 Dec: ≤ 2 g/kWh for most; NLD +71 (ENTSO-E covers 91 %), MKD +74, ITA +17, AUT +15 (cause open), SWE −0.1; CHE, CYP, XKX poor |
 | Daily country pages | `3_describe/37_daily_country_pages.R` | done 8 Dec (provisional) |
-| Daily panel: country × day with G_i, Cap_i, E_i, weather, prices, MC | new (`02b_build_daily_panel.R`) | after the above |
+| Daily panel: country × day with G_i, Cap_i, E_i, weather, prices, MC | `2_build/28_daily_panel.R` | done 10 Dec (119,936 × 54; joins only) |
+| Load and cross-border flows (demand, net imports) | `1_download/17_entsoe_load_flows.py` | running (monthly queries; slow, server errors) |
 
-**Next: Cap rebuild, daily weather; after ENTSO-E is complete: coverage table, mapping (decision 1), sample rule (decision 2).**
+**Next: load/flows download → add demand and net imports; CYP source (user); estimation strategy write-up (crisis periods K_t still open).**
 
 ## 6. Next steps and milestones
 
