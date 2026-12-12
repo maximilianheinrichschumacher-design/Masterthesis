@@ -22,12 +22,16 @@ Same token, country codes, pause and log format as
 script can be restarted; errors are logged and the run goes on.
 
 Output: C:/Masterarbeit_Daten/08. ENTSO-E/load/<ISO3>_<YYYY>.csv
-        C:/Masterarbeit_Daten/08. ENTSO-E/flows/<ISO3>_<YYYY>.csv
-        Log: C:/Masterarbeit_Daten/08. ENTSO-E/download_log_load_flows.csv
+        C:/Masterarbeit_Daten/08. ENTSO-E/flows_border/<FROM>_<TO>_<YYYY>.csv
+          (11 Dec 2026: one file per directed border and year; the build
+          script sums them to imports/exports per country. The old
+          per-country files in flows/ are no longer used.)
+        Log: C:/Masterarbeit_Daten/08. ENTSO-E/download_log_load_flows_v2.csv
         (all time stamps in UTC, values in MW)
 
 Run: python code/1_download/17_entsoe_load_flows.py [--countries DEU FRA]
-         [--years 2019] [--kinds load flows]
+         [--years 2019] [--kinds load flows] [--part 1/4]
+     Parallel: four runs with --part 1/4 ... 4/4 (rate limit 400/min).
 """
 
 import argparse
@@ -49,7 +53,7 @@ _spec.loader.exec_module(gen)
 
 BASE = pathlib.Path("C:/Masterarbeit_Daten/08. ENTSO-E")
 DIRS = {"load": BASE / "load", "flows": BASE / "flows"}
-LOG_FILE = BASE / "download_log_load_flows.csv"
+LOG_FILE = BASE / "download_log_load_flows_v2.csv"
 YEARS = range(2015, 2025)
 KINDS = ["load", "flows"]
 
@@ -83,15 +87,37 @@ def country_neighbours():
 NEIGH = country_neighbours()
 
 
-def out_path(kind, iso3, year):
-    return DIRS[kind] / f"{iso3}_{year}.csv"
+# Countries of the daily panel whose generation comes from ENTSO-E
+# (11 Dec 2026): not ALB (no generation data, not in the panel), GBR (NESO),
+# TUR (EPIAS), MLT (no ENTSO-E data at all).
+PANEL = [c for c in gen.COUNTRIES if c not in ("ALB", "GBR", "TUR", "MLT")]
+CODE2ISO = {v: k for k, v in gen.COUNTRIES.items()}
+DIRS["flows"] = BASE / "flows_border"
+
+
+def borders(panel):
+    """Directed borders (from, to) with at least one panel country; each
+    pair once per direction (11 Dec: the per-country layout fetched every
+    border twice)."""
+    out = set()
+    for iso3 in panel:
+        a = gen.COUNTRIES[iso3]
+        for n in NEIGH.get(a, []):
+            out.add((a, n))
+            out.add((n, a))
+    return sorted(out)
+
+
+def out_path(kind, key, year):
+    if kind == "load":
+        return DIRS["load"] / f"{key}_{year}.csv"
+    a, b = key
+    return DIRS["flows"] / f"{a}_{b}_{year}.csv"            # flow from a to b
 
 
 def by_month(fetch, start, end):
     """Query month by month and concatenate (10 Dec 2026: year-long
-    requests got HTTP 599 time-outs from the server and hung in the
-    library's 60-second retries; 14_entsoe_generation.py also queries
-    by month). Months without data are skipped."""
+    requests got HTTP 599 time-outs). Months without data are skipped."""
     parts = []
     for m_start in pd.date_range(start, end, freq="MS", inclusive="left"):
         m_end = min(m_start + pd.offsets.MonthBegin(1), end)
@@ -106,24 +132,6 @@ def by_month(fetch, start, end):
     return out[~out.index.duplicated(keep="first")]
 
 
-def query(client, kind, code, start, end):
-    if kind == "load":
-        return by_month(lambda s, e: client.query_load(code, start=s, end=e),
-                        start, end)
-    cols = {}
-    for n in NEIGH.get(code, []):
-        for name, a, b in ((f"import_{n}", n, code), (f"export_{n}", code, n)):
-            try:
-                cols[name] = by_month(
-                    lambda s, e: client.query_crossborder_flows(a, b, start=s, end=e),
-                    start, end)
-            except NoMatchingDataError:
-                pass
-    if not cols:
-        raise NoMatchingDataError
-    return pd.DataFrame(cols)
-
-
 def log(entry):
     pd.DataFrame([entry]).to_csv(LOG_FILE, mode="a",
                                  header=not LOG_FILE.exists(), index=False)
@@ -131,44 +139,62 @@ def log(entry):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--countries", nargs="*", default=list(gen.COUNTRIES))
+    ap.add_argument("--countries", nargs="*", default=PANEL)
     ap.add_argument("--years", nargs="*", type=int, default=list(YEARS))
     ap.add_argument("--kinds", nargs="*", default=KINDS, choices=KINDS)
+    ap.add_argument("--part", default="1/1",
+                    help="k/n: run only every n-th task starting at k (parallel runs)")
     args = ap.parse_args()
+    k, n = (int(x) for x in args.part.split("/"))
 
-    client = EntsoePandasClient(api_key=gen.get_token())
+    # 11 Dec 2026: one retry after 10 s instead of the library's 60-second
+    # loops; failed tasks are logged and picked up by a rerun.
+    client = EntsoePandasClient(api_key=gen.get_token(), retry_count=2, retry_delay=10,
+                                timeout=90)   # 11 Dec: without a timeout a dead request hangs forever
     for d in DIRS.values():
         d.mkdir(parents=True, exist_ok=True)
 
-    for iso3 in args.countries:
-        code = gen.COUNTRIES[iso3]
-        for year in args.years:
-            for kind in args.kinds:
-                f = out_path(kind, iso3, year)
-                if f.exists():
-                    continue
-                start = pd.Timestamp(f"{year}-01-01", tz="UTC")
-                end = pd.Timestamp(f"{year + 1}-01-01", tz="UTC")
-                entry = {"iso3": iso3, "code": code, "kind": kind, "year": year,
-                         "time": datetime.datetime.now().isoformat()}
-                try:
-                    df = query(client, kind, code, start, end)
-                    if isinstance(df, pd.Series):
-                        df = df.to_frame()
-                    df = gen.flatten_columns(df)
-                    df.index = df.index.tz_convert("UTC")
-                    df.index.name = "time_utc"
-                    df.to_csv(f)
-                    entry.update(status="ok", rows=len(df), cols=df.shape[1])
-                except NoMatchingDataError:
-                    entry.update(status="no_data", rows=0, cols=0)
-                except Exception as e:  # network errors, unknown borders, ...
-                    entry.update(status=f"error: {type(e).__name__}: {e}"[:300],
-                                 rows=0, cols=0)
-                log(entry)
-                print(f"{iso3} {year} {kind}: {entry['status']} ({entry['rows']} rows)",
-                      flush=True)
-                time.sleep(gen.PAUSE_S)
+    tasks = []
+    if "load" in args.kinds:
+        tasks += [("load", iso3, y) for iso3 in args.countries for y in args.years]
+    if "flows" in args.kinds:
+        tasks += [("flows", b, y) for b in borders(args.countries) for y in args.years]
+    tasks = tasks[k - 1::n]
+    print(f"part {k}/{n}: {len(tasks)} tasks", flush=True)
+
+    for kind, key, year in tasks:
+        f = out_path(kind, key, year)
+        if f.exists():
+            continue
+        start = pd.Timestamp(f"{year}-01-01", tz="UTC")
+        end = pd.Timestamp(f"{year + 1}-01-01", tz="UTC")
+        label = key if kind == "load" else f"{key[0]}->{key[1]}"
+        entry = {"key": label, "kind": kind, "year": year,
+                 "time": datetime.datetime.now().isoformat()}
+        try:
+            if kind == "load":
+                code = gen.COUNTRIES[key]
+                df = by_month(lambda s, e: client.query_load(code, start=s, end=e), start, end)
+            else:
+                a, b = key
+                df = by_month(lambda s, e: client.query_crossborder_flows(a, b, start=s, end=e),
+                              start, end).rename("mw")
+            if isinstance(df, pd.Series):
+                df = df.to_frame()
+            df = gen.flatten_columns(df)
+            df.index = df.index.tz_convert("UTC")
+            df.index.name = "time_utc"
+            df.to_csv(f)
+            entry.update(status="ok", rows=len(df))
+        except NoMatchingDataError:
+            entry.update(status="no_data", rows=0)
+            if kind == "flows":                     # mark: border has no data
+                pd.DataFrame(columns=["time_utc", "mw"]).to_csv(f, index=False)
+        except Exception as e:  # network errors: logged, rerun picks them up
+            entry.update(status=f"error: {type(e).__name__}: {e}"[:300], rows=0)
+        log(entry)
+        print(f"{label} {year} {kind}: {entry['status'][:80]} ({entry['rows']} rows)",
+              flush=True)
 
 
 if __name__ == "__main__":

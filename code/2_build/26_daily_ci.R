@@ -16,6 +16,7 @@
 #   Bioenergy, NLD split over the fuels where ENTSO-E falls short of Ember
 #   (shares computed below), all others -> Other fossil.
 #   "Other renewable" -> Other renewables (matches Ember exactly).
+# NLD solar and wind (decision 11 Dec 2026): from NED.nl, see section 3b.
 # OPEN: the day is the UTC calendar day (not local time).
 #
 # Steps
@@ -190,6 +191,93 @@ daily_generation <- daily_mapped |>
 # Check: mapping keeps total generation unchanged
 stopifnot(abs(sum(daily_generation$twh) -
               sum(daily_types$mwh[!daily_types$type %in% excluded_types]) / 1e6) < 1e-6)
+
+################################################################################
+# 3b. NLD: solar and wind from NED (decision 11 Dec 2026)
+################################################################################
+# ENTSO-E records at most 0.5 TWh/yr of Dutch solar (Ember/CBS: up to 24.7)
+# and about half of onshore wind: small and behind-the-meter installations
+# do not report to TenneT. This made NLD's CI 40-140 g/kWh too high, with
+# the gap growing in the crisis years. Fix:
+#   from 25 Jan 2016: ENTSO-E solar, onshore and offshore wind replaced by
+#     NED.nl hourly values (1_download/19_ned_download.py) summed to UTC
+#     days. NED vs Ember, annual: solar within 0.6 TWh 2016-2023 (2024:
+#     22.2 vs 24.7), wind within 0.5 TWh to 2022 (2023/24: +2.7/+2.0).
+#   before (2015 to 24 Jan 2016): Ember's monthly shortfall (Ember minus
+#     ENTSO-E, solar and wind, floored at 0) added and spread over the days
+#     of the month: solar by ERA5 solar potential, wind by ENTSO-E's daily
+#     onshore wind (wind gap booked as onshore).
+dir_ned <- file.path(raw_dir, "09. NED", "raw")
+ned_cat <- c(solar = "Solar", wind_onshore = "Onshore wind", wind_offshore = "Offshore wind")
+ned <- list.files(dir_ned, pattern = "^(solar|wind_onshore|wind_offshore)_[0-9]{4}[.]csv$",
+                  full.names = TRUE) |>
+  map_dfr(\(f) read_csv(f, show_col_types = FALSE) |>
+            mutate(series = str_remove(basename(f), "_[0-9]{4}[.]csv$"))) |>
+  distinct(series, time_utc, .keep_all = TRUE) |>
+  mutate(date = as.Date(time_utc, tz = "UTC")) |>
+  group_by(series, date) |>
+  summarise(twh = sum(volume_kwh) / 1e9, hours = n(), .groups = "drop") |>
+  filter(hours == 24)                                # complete UTC days only
+ned_days <- ned |> count(date) |> filter(n == 3) |> pull(date)
+nld_vre  <- unname(ned_cat)
+
+# Months before NED: Ember's monthly shortfall spread over the days
+ember_nld_m <- read_delim(path_ember, delim = ";",
+                          locale = locale(decimal_mark = ",", grouping_mark = "."),
+                          show_col_types = FALSE) |>
+  janitor::clean_names() |>
+  filter(iso_3_code == "NLD", electricity_source %in% c("Solar", "Wind")) |>
+  transmute(month = floor_date(dmy(date), "month"), src = electricity_source,
+            ember = generation_t_wh)
+pre <- daily_generation |>
+  filter(iso_3_code == "NLD", date < min(ned_days)) |>
+  mutate(month = floor_date(date, "month"))
+months_pre <- unique(pre$month)
+solar_pot_nld <- readRDS(file.path(dir_processed, "weather_daily.rds")) |>
+  filter(iso_3_code == "NLD") |> select(date, solar_pot)
+days_pre <- daily_generation |>
+  filter(iso_3_code == "NLD", floor_date(date, "month") %in% months_pre) |>
+  group_by(date) |>
+  summarise(entsoe_solar = sum(twh[category == "Solar"]),
+            entsoe_wind  = sum(twh[category %in% c("Onshore wind", "Offshore wind")]),
+            entsoe_on    = sum(twh[category == "Onshore wind"]), .groups = "drop") |>
+  mutate(month = floor_date(date, "month")) |>
+  left_join(solar_pot_nld, by = "date")
+gap_m <- days_pre |>
+  group_by(month) |>
+  summarise(entsoe_solar = sum(entsoe_solar), entsoe_wind = sum(entsoe_wind), .groups = "drop") |>
+  left_join(ember_nld_m |> pivot_wider(names_from = src, values_from = ember), by = "month") |>
+  transmute(month, gap_solar = pmax(Solar - entsoe_solar, 0),
+            gap_wind = pmax(Wind - entsoe_wind, 0))
+stopifnot(!anyNA(gap_m))
+fill_pre <- days_pre |>
+  left_join(gap_m, by = "month") |>
+  group_by(month) |>
+  mutate(Solar = gap_solar * solar_pot / sum(solar_pot),
+         `Onshore wind` = gap_wind * entsoe_on / sum(entsoe_on)) |>
+  ungroup() |>
+  filter(date < min(ned_days)) |>
+  select(date, Solar, `Onshore wind`) |>
+  pivot_longer(-date, names_to = "category", values_to = "twh_add")
+stopifnot(!anyNA(fill_pre$twh_add))
+
+daily_generation <- bind_rows(
+  daily_generation |>
+    filter(!(iso_3_code == "NLD" & category %in% nld_vre & date %in% ned_days)),
+  ned |> filter(date %in% ned_days) |>
+    transmute(iso_3_code = "NLD", date, category = ned_cat[series], twh)) |>
+  left_join(fill_pre |> mutate(iso_3_code = "NLD"),
+            by = c("iso_3_code", "date", "category")) |>
+  mutate(twh = twh + coalesce(twh_add, 0)) |>
+  select(-twh_add) |>
+  group_by(iso_3_code, date, category) |>
+  summarise(twh = sum(twh), .groups = "drop")
+# fill rows for days where ENTSO-E had no solar row at all
+miss <- anti_join(fill_pre |> mutate(iso_3_code = "NLD"), daily_generation,
+                  by = c("iso_3_code", "date", "category"))
+daily_generation <- bind_rows(daily_generation, miss |> rename(twh = twh_add)) |>
+  arrange(iso_3_code, date, category)
+stopifnot(!anyDuplicated(daily_generation[c("iso_3_code", "date", "category")]))
 
 coverage <- daily_types |>
   group_by(iso_3_code, date) |>

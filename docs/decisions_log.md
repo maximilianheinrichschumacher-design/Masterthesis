@@ -451,3 +451,111 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
 - Neu hoch: CYP 0,84 und MLT 0,81 (Ölkraftwerke). cor(G, Cap) = -0,04
   (alte Feststoffkapazität: -0,39). Alle übrigen Panelvariablen unverändert
   (all.equal TRUE). solid_cap_share_pre bleibt zum Vergleich.
+
+## NLD: Solar und Wind aus NED.nl (11. Dez 2026)
+- Befund: ENTSO-E meldet für NLD höchstens 0,5 TWh Solar pro Jahr
+  (Ember/CBS bis 24,7 TWh) und etwa die Hälfte des Onshore-Winds.
+  Kleinanlagen und Anlagen hinter dem Zähler melden nicht an TenneT.
+  Ember nutzt für NLD CBS, nicht ENTSO-E. Folge: NLD-CI um 40-140 g/kWh
+  zu hoch, und die Lücke wuchs mit dem Solarausbau genau in den
+  Krisenjahren.
+- Entscheidung: ENTSO-E-Solar, -Onshore- und -Offshore-Wind für NLD ab
+  25. Jan 2016 durch NED.nl-Stundenwerte ersetzen, summiert auf
+  UTC-Tage (1_download/19_ned_download.py). Davor (2015 bis 24. Jan 2016)
+  Embers monatliche Lücke auf die Tage verteilt: Solar nach
+  ERA5-Solarpotenzial, Wind nach ENTSO-E-Onshore-Tagesprofil.
+- Prüfung NED gegen Ember (Jahressummen): Solar 2016-2023 innerhalb von
+  0,6 TWh (2024: 22,2 vs. 24,7), Wind bis 2022 innerhalb von 0,5 TWh
+  (2023/24: +2,7/+2,0).
+- Wirkung (CI gegenüber Ember): 2016-19 jetzt -9 bis +6 g/kWh (vorher
+  +27 bis +44); 2020-24 noch +33 bis +57, die Erzeugung liegt 2-17 % über
+  Ember. Ursache: Die feste Aufteilung von "Other" (31-38 TWh/Jahr) auf
+  Basis 2017-19 weist nach dem Kohleausstieg zu viel Kohle zu. 2015: -76
+  (ENTSO-E fehlen ca. 15 TWh Kohle).
+- OFFEN (Entscheidung A): die fossilen Mengen für NLD monatlich auf
+  Ember/CBS skalieren?
+- Code: 2_build/26_daily_ci.R, Abschnitt 3b.
+
+## Last- und Flussdownload umgebaut (11. Dez 2026)
+- Der alte Lauf hatte über Nacht nur ALB geladen (ALB ist nicht im
+  Panel). Jetzt: nur die 33 Panel-Länder mit ENTSO-E-Erzeugung (ohne ALB,
+  GBR, TUR, MLT). Flüsse je gerichteter Grenze einmal (176 Grenzen,
+  Dateien flows_border/<VON>_<NACH>_<JAHR>.csv). 4 parallele Läufe,
+  Request-Timeout 90 s (ohne Timeout hingen alle Läufe).
+
+## Explorative Tests G x Cap (11. Dez 2026, NICHT die Hauptspezifikation)
+- Skript: 4_analysis/40_explore_triple_interaction.R (nur Ausgabe auf der
+  Konsole). Tägliche Daten, 34 Länder, Tag-FE + Land x Monat-FE, Wetter
+  mit länderspezifischen Steigungen (HDD, CDD, Wind, Solar, Niederschlag
+  am Tag, 30 und 90 Tage). Cluster nach Land.
+- Rohvergleich 2x2 (Median G 0,11, Cap 0,19): kein Muster (DDD +5 g/kWh
+  gegenüber 2017-19, -19 gegenüber 2021). Überlagert von Kohleausstieg,
+  Dürre 2022 (MNE, MKD, BIH, BGR, ITA, HRV) und Frankreichs Atomkrise.
+- CI ~ G x Cap x K: nahe null bei K = 2022 und K = Sep 2021-Mär 2023
+  (+1,5 bzw. -2,9 g/kWh je 1 SD von G und Cap, SE ca. 15). Power:
+  G x Cap variiert nur zwischen 34 Ländern, ein Effekt wäre erst ab ca.
+  40 g/kWh sicher erkennbar.
+- Mit dem Schalter gas_dearer statt K: Cap x Schalter +21 g/kWh je SD
+  (t ca. 2). Der Schalter variiert über die Zeit und erfasst viele
+  Episoden.
+- Kohleanteil (Pp) ~ ... x Schalter: G x Cap x Schalter +2,6 (t 2,0),
+  G x Schalter +2,8 (t 2,9), Cap x Schalter +2,8 (t 2,7). Erstes Signal
+  im Sinne der Hypothese.
+- Linearer Spread statt Schalter: kein Effekt bei keinem Ergebnismaß
+  (Wechseln ist eine Schwelle; 2022 Spread im Mittel 104 EUR/MWh).
+- Gasanteil steigt in der Krise bei hohem G x Cap (+2,8 Pp, t 2,8,
+  K = Sep 21-Mär 23): ungeklärt.
+- Vorsicht: 12 Varianten gerechnet (4 Zeitvariablen x 3 Ergebnisse).
+  Hauptspezifikation in der Strategie-Sitzung festlegen, bevor weiter
+  getestet wird.
+- Wetter mit länderspezifischen Steigungen ändert die Koeffizienten kaum,
+  wird aber für die Endspezifikation vorgeschlagen.
+
+## Spillover: Wege 2 und 3 (11. Dez 2026)
+- Begründung: Der Strommarkt ist gekoppelt. Ein gasabhängiges Land kann
+  Kohlestrom importieren statt selbst zu wechseln. Die Erzeugungs-CI
+  sieht den Effekt dann im Nachbarland. Das passt zu den Tests (Cap x
+  Schalter wirkt, G allein kaum).
+- Entscheidung:
+  - Weg 2: konsumbasierte CI als zweites Hauptergebnis, neben der
+    Erzeugungs-CI. Einfache Version: (eigene Emissionen + Importe x CI
+    des direkten Nachbarn) / (Erzeugung + Importe). Transitflüsse werden
+    nicht verfolgt (benannte Vereinfachung). Literatur (Flow Tracing /
+    konsumbasierte Intensität) noch suchen.
+  - Weg 3: Spillover-Analyse im Mechanismus-Kapitel. Gasabhängigkeit der
+    Nachbarn = Mittel ihres G, gewichtet mit den Handelsanteilen
+    2017-19 (vor dem Krieg, wie G und Cap). Frage: Fahren Länder mit Cap
+    ihre Kohle stärker hoch, wenn ihre Nachbarn gasabhängig sind?
+  - Weg 1 (Nettoimporte als Ergebnis) als einfacher Mechanismus-Check.
+- Daten: Grenzflüsse (Download läuft). Bau, sobald sie da sind.
+- Folge für den Umfang: Teil 2 (E x Krise) eher kurz halten. Abwägung in
+  der Strategie-Sitzung.
+
+## ENTSOG-Tagesflüsse doch laden (11. Dez 2026, revidiert 8. Dez)
+- 8. Dez: Shift-Share mit täglichen ENTSOG-Flüssen als unverhältnismäßiger
+  Umbau eingestuft (nur Ausblick). 11. Dez auf Wunsch revidiert: Der
+  Download ist einfach (öffentliche API, kein Schlüssel).
+- Zweck: (1) Teil 2 als Shift-Share, E_it = Russlandanteil vor dem Krieg x
+  tägliche russische Liefermenge (Nord Stream, Yamal/Mallnow,
+  Ukraine-Transit, TurkStream, Baltikum/Finnland): viele Episoden statt
+  eines Sprungs. (2) Lieferstopps datieren (K_t). (3) Abbildungen.
+- Nicht für G: G ist der Gasanteil der Stromerzeugung vor dem Krieg.
+  Tägliche Gasflüsse reagieren auf den Stromsektor (endogen), und
+  Transitflüsse zeigen nicht den Verbrauch im Land.
+- Code: 1_download/20_entsog_flows.py (alle Punkte pro Monat in Seiten
+  zu 1.000 Zeilen, danach gefiltert auf grenzüberschreitende Punkte, LNG
+  und Produktion; der Punktfilter der API funktioniert nicht zuverlässig).
+
+## ENTSOG-Paging-Fehler behoben, Downloads neu gestartet (12. Dez 2026)
+- ENTSO-E Last/Flüsse: alle 4 Läufe brachen am 12. Dez um 02:00 ab
+  (NameResolutionError, Internet weg). Neu gestartet; vorhandene Dateien
+  werden übersprungen. Stand: Last 314/330, Flüsse 134/1.760 Grenz-Jahre.
+- ENTSOG: meta.total gibt nur die Seitengröße (1.000) zurück, der Lauf
+  hörte nach der ersten Seite auf (ca. 600 Zeilen, 18 von 264 Punkten je
+  Monat). Kurze Seiten kommen auch mitten im Datenstrom vor (958 Zeilen bei
+  Offset 1.000, Feb 2022). Jetzt: bis zur leeren Seite / 404 "No result
+  found" blättern. Die 5 unvollständigen Monatsdateien wurden gelöscht.
+  Nach dem Fix: 2021-12 mit 11.236 Zeilen, 177 Punkte.
+- Neue Option --start (YYYY-MM): Monate vor dem 5-Jahres-Fenster der API
+  (vor Dez 2021) liefern nur "archived" und werden übersprungen.
+  Offen: 2015 bis Nov 2021 aus den TP Archives holen?

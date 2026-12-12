@@ -167,9 +167,38 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 - **Reading**: since E_i = RU_i × G_i and G_i × K_t is already in the model, β4 measures only the Russian part: two countries with the same gas dependence but different Russian shares.
 - **Frequency** (decided 8 Dec): daily, because medium-run adjustment (storage, rerouting, LNG) can hide short-run reactions in monthly data; the monthly version is kept to compare short and medium run.
 - **Exploratory monthly result (3 Dec)**: no CI effect; the gas share falls (−2.3 pp per SD of E in the acute phase), hydro and imports rise slightly.
-- **Not built, outlook only**: route-specific shift-share with daily ENTSO-G flows (8 Dec: disproportionate rebuild); event study around the dated supply cuts (idea, open).
+- **Shift-share with daily ENTSOG flows (revised 11 Dec, was "outlook only" on 8 Dec)**: E_it = pre-war Russian share_i × daily Russian supply_t (Nord Stream, Yamal/Mallnow, Ukraine transit, TurkStream, Baltic/Finnish points). Many step-downs in 2022 instead of one jump; supply cuts are political decisions (plausibly exogenous). Download `1_download/20_entsog_flows.py`. Not used for G (gas flows react to the power sector; transit ≠ consumption). Event study around the dated supply cuts (idea, open).
 
-### 4.5 Inference
+### 4.5 Spillovers through electricity trade (decided 11 Dec)
+
+- **Why**: the power market is coupled. A gas-dependent country can import coal power instead of switching itself, so production-based CI shows the effect in the neighbour. The exploratory tests fit this (Cap × switch works, G alone hardly).
+- **Way 2, second main outcome**: consumption-based CI, next to production-based CI.
+  CI^cons_{it} = (E_it + Σ_j M_{ji,t} · CI_{jt}) / (Gen_it + Σ_j M_{ji,t}),  M_{ji,t} = physical flow from neighbour j into i.
+  Simplification to name: the direct neighbour's average CI; transit is not traced. 🔨 Literature on flow tracing / consumption-based intensity to find and cite.
+- **Way 3, mechanism chapter**: neighbours' gas dependence G^N_i = Σ_j w_ij G_j, w_ij = share of j in i's trade (imports + exports) 2017–19 (pre-war, like G and Cap). Question: do countries with Cap raise coal output more on switch days when their neighbours are gas-dependent? Term: G^N_i × C̃ap_i × D_it next to the own terms.
+- **Way 1, simple check**: net imports as outcome, ~ G × switch and Cap × switch.
+- **Data**: ENTSO-E physical flows per directed border (download running 11 Dec).
+- **Limits**: G^N varies only across countries (same power issue as G); flows do not say which plant produced the power.
+
+### 4.6 Exploratory tests, 11 Dec (not the main specification)
+
+Script `code/4_analysis/40_explore_triple_interaction.R`: daily, 34 countries, day FE + country × month FE, weather with country-specific slopes, clustered by country. Per 1 SD of G and Cap:
+
+| Outcome | X_t | G × Cap × X | G × X | Cap × X |
+|---|---|---|---|---|
+| CI (g/kWh) | 2022 | +1.5 (t 0.1) | −13.8 | −5.4 |
+| CI | Sep 21 – Mar 23 | −2.9 (t −0.2) | −12.6 | −7.9 |
+| CI | switch | +8.9 (t 0.7) | +14.6 (t 1.8) | +20.6 (t 2.0) |
+| Coal share (pp) | switch | **+2.6 (t 2.0)** | **+2.8 (t 2.9)** | **+2.8 (t 2.7)** |
+| Coal share | 2022 / wide | −2.1 / −2.5 | n.s. | n.s. |
+| any | linear spread | ≈ 0 | ≈ 0 | ≈ 0 |
+
+- Reading: a crisis dummy has one jump only and G × Cap varies across 34 countries only (minimum detectable effect on CI ≈ 40 g/kWh per SD). The switch varies over time (2015–18 gas often dearer, 2019–20 cheaper, from 2021 dearer) and identifies from many episodes. The linear spread fails because switching is a threshold (2022 spread mean 104 EUR/MWh).
+- Unexplained: gas share rises in the crisis where G × Cap is high (+2.8 pp, t 2.8, wide K).
+- ⚠️ 12 variants run: fix the main specification in the strategy session before testing further; report the others openly.
+- Suggested for the strategy session: switch instead of crisis dummy as the time variable; coal share as mechanism outcome; country-specific weather slopes.
+
+### 4.7 Inference
 
 - Standard errors clustered by country (35 clusters).
 - Wild cluster bootstrap because of the few clusters and the few countries in the high-G × high-Cap cell. 🔨 `fwildclusterboot` not installed.

@@ -1,4 +1,4 @@
-# Thesis outline and road map (as of 10 Dec 2026)
+# Thesis outline and road map (as of 12 Dec 2026)
 
 *The Carbon Cost of Gas Dependence: Evidence from Europe's 2022 Energy Crisis*
 
@@ -45,11 +45,13 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 | Sample (main) | all 35; price-cap countries in, excluded as robustness | 8 Dec |
 | Part 2 frequency | daily (monthly as comparison) | 8 Dec |
 | Daily weather | C3S degree days rebuilt daily (grid, pop.-weighted); IWP monthly per day; wind/solar daily | 8 Dec |
-| Route shift-share (daily Russian flows) | not built: disproportionate rebuild; outlook only | 8 Dec |
+| Route shift-share (daily Russian flows) | ~~not built (8 Dec)~~ revised 11 Dec: ENTSOG daily flows downloaded (part 2 shift-share, dating K_t, figures); not used for G | 11 Dec |
+| NLD solar and wind | NED.nl hourly values replace ENTSO-E from 25 Jan 2016; before: Ember gap spread over days | 11 Dec |
+| Spillovers (coupled power market) | Way 2: consumption-based CI as second main outcome (own emissions + imports × direct neighbour's CI, no transit tracing); Way 3: spillover analysis in the mechanism chapter (neighbours' G weighted by 2017–19 trade shares); Way 1: net imports as mechanism check | 11 Dec |
 | Main specification | A continuous G × Cap × crisis; C group dummy as robustness | 8 Dec |
 | Trends | none + pre-test; pre-war trends + HonestDiD robustness; switch rule ex ante | 8 Dec |
 | Mechanism price variable | binary switch; binned spread extension | 8 Dec |
-| Not built | direct emissions, consumption-based CI (limitations only) | 26 Nov |
+| Not built | direct emissions (limitations only); consumption-based CI now built (11 Dec, see spillovers) | 26 Nov |
 
 ## 4. Open decisions (in this order)
 
@@ -64,6 +66,11 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 8. **Instruments** JKM / Newcastle: use or leave out (not urgent).
 9. ~~Idea `Idee..txt`~~ (counterfactual pre-war trend): now the trend robustness in decision 5; file deleted 8 Dec (in git 53c30d6).
 10. Optional idea (8 Dec): event study around country-specific, dated Russian supply cuts in 2022 (POL/BGR, FIN/NLD/DNK, Nord Stream 1 cuts and stop). Check literature and source the dates first; decide later whether it fits.
+11. ~~Daily gas flows~~ decided 11 Dec: ENTSOG daily flows downloaded (G stays pre-war). Open: the API serves only Dec 2021 onward; fetch 2015–Nov 2021 from the TP Archives or not (depends on the part 2 shift-share).
+12. **Main specification and crisis periods K_t** (strategy session, before any further tests): exploratory 11 Dec: G × Cap × K near zero for K = 2022 and Sep 2021–Mar 2023; daily switch gives a first signal on coal share (G × Cap × switch +2.6 pp, t 2.0); 12 variants already run.
+13. **Decision A (NLD):** scale fossil generation monthly to Ember/CBS? CI 2020–24 still +33 to +57 g/kWh above Ember (fixed 2017–19 split of "Other" assigns too much coal after the coal phase-out).
+14. **Weight of part 2** (E × crisis) now that spillovers and consumption-based CI were added.
+15. Literature for consumption-based CI / flow tracing (source for way 2).
 
 ## 5. Data build: steps
 
@@ -83,9 +90,12 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 | Validation: daily CI → monthly vs Ember `ci_gen` | in `26_daily_ci.R` → `output/tables/checks/daily_ci_vs_ember.csv` | 10 Dec: ≤ 2 g/kWh for most; NLD +71 (ENTSO-E covers 91 %), MKD +74, ITA +17, AUT +15 (cause open), SWE −0.1; CHE, CYP, XKX poor |
 | Daily country pages | `3_describe/37_daily_country_pages.R` | done 8 Dec (provisional) |
 | Daily panel: country × day with G_i, Cap_i, E_i, weather, prices, MC | `2_build/28_daily_panel.R` | done 10 Dec (119,936 × 54; joins only) |
-| Load and cross-border flows (demand, net imports) | `1_download/17_entsoe_load_flows.py` | running (monthly queries; slow, server errors) |
+| NLD fix: NED.nl hourly solar, onshore/offshore wind, mix CO2 factor (2016–2024) | `1_download/19_ned_download.py`, `2_build/26_daily_ci.R` §3b | done 11 Dec (36/36 files; CI 2016–19 now −9 to +6 g/kWh vs Ember, 2020–24 still +33 to +57 → decision A) |
+| Load and cross-border flows (demand, net imports) | `1_download/17_entsoe_load_flows.py` | running (restarted 12 Dec after overnight network drop): load 314/330, flows 134/1,760 border-years; ~2 days left |
+| ENTSOG daily gas flows (Dec 2021–2024) | `1_download/20_entsog_flows.py --start 2021-12` | running 12 Dec (pagination bug fixed: first run kept only the first page) |
+| Exploratory G × Cap × crisis tests | `4_analysis/40_explore_triple_interaction.R` | done 11 Dec (console only; see decision 12) |
 
-**Next: load/flows download → add demand and net imports; CYP source (user); estimation strategy write-up (crisis periods K_t still open).**
+**Next: strategy session (decision 12, K_t) → first estimate and memo for 18 Dec; data chapter draft review; demand into the panel (load nearly complete); net imports and consumption-based CI once flows are in; decision A; CYP source (user).**
 
 ## 6. Next steps and milestones
 
