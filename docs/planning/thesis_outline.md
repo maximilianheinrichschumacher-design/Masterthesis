@@ -95,13 +95,13 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 | ENTSOG daily gas flows (Dec 2021–2024) | `1_download/20_entsog_flows.py --start 2021-12` | running 12 Dec (pagination bug fixed: first run kept only the first page) |
 | Exploratory G × Cap × crisis tests | `4_analysis/40_explore_triple_interaction.R` | done 11 Dec (console only; see decision 12) |
 
-**Next: strategy session (decision 12, K_t) → first estimate and memo for 18 Dec; data chapter draft review; demand into the panel (load nearly complete); net imports and consumption-based CI once flows are in; decision A; CYP source (user).**
+**Next: strategy session (decision 12, K_t) → first estimate (memo for the January meeting with Prof. Rausch); data chapter draft review; demand into the panel (load nearly complete); net imports and consumption-based CI once flows are in; decision A; CYP source (user).**
 
 ## 6. Next steps and milestones
 
 - **This week (7–13 Dec):** Cap rebuild, daily weather; coverage table, mapping, daily CI + validation, daily panel; decisions 1–2 (3–7 decided 7/8 Dec).
-- **14–18 Dec:** first daily estimate of the main design and the mechanism (exploratory); slides or memo for Prof. Rausch.
-- **18 Dec:** meeting: restructured design, decisions, first results.
+- **14–18 Dec:** strategy session (K_t, main specification, scope); first daily estimate of the main design and the mechanism (exploratory).
+- ~~18 Dec: meeting~~ (12 Dec: there is no meeting on 18 Dec; the entry was wrong). **January (date open):** meeting with Prof. Rausch: restructured design, scope (part 2, spillovers, consumption-based CI), first results; short memo beforehand.
 - **21 Dec – 3 Jan:** break.
 - **4–22 Jan:** estimation on the final specification, part 2, Mt CO2e; write methods on Mondays.
 - **25 Jan – 5 Feb:** robustness; code freeze 5 Feb.
