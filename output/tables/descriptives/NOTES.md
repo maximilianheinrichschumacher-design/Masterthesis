@@ -2,6 +2,46 @@
 
 One section per table: file, placement, suggested label, caption and notes, and the LaTeX block to paste into Overleaf (paths as in the Overleaf project, which sync_overleaf.ps1 fills with output/). Preamble: \usepackage{booktabs, amssymb}. Written by the scripts in code/; do not edit by hand.
 
+## tab_ci_gen_vs_cons.tex
+
+- **file:** `tab_ci_gen_vs_cons.tex`
+- **placement:** Data chapter (3.1) or appendix
+- **label:** `tab:ci_gen_vs_cons`
+- **caption:** Production- and consumption-based carbon intensity
+- **notes:** gCO$_2$e/kWh, generation-weighted over complete days; sorted by the import share. Gen.: production-based CI (own generation). Cons.: consumption-based CI, $(\mathrm{Emis}_{it} + \sum_j M_{ji,t}\,\mathrm{CI}_{jt}) / (\mathrm{Gen}_{it} + \sum_j M_{ji,t})$, with $M_{ji,t}$ the physical flow from neighbour $j$ (ENTSO-E) and $\mathrm{CI}_{jt}$ the neighbour's production-based daily CI (no transit tracing). Imports: gross imports from panel neighbours in \% of generation plus these imports, 2017--2019. $^{\mathrm{a}}$~Imports from outside the panel (Ukraine, Belarus, Russia, Albania, Moldova, Malta) above 5\,\% of supply; not included. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember.
+
+```latex
+\begin{table}[htbp]
+  \centering
+  \caption{Production- and consumption-based carbon intensity}
+  \label{tab:ci_gen_vs_cons}
+  \small
+  \input{output/tables/descriptives/tab_ci_gen_vs_cons}
+  \par\medskip
+  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} gCO$_2$e/kWh, generation-weighted over complete days; sorted by the import share. Gen.: production-based CI (own generation). Cons.: consumption-based CI, $(\mathrm{Emis}_{it} + \sum_j M_{ji,t}\,\mathrm{CI}_{jt}) / (\mathrm{Gen}_{it} + \sum_j M_{ji,t})$, with $M_{ji,t}$ the physical flow from neighbour $j$ (ENTSO-E) and $\mathrm{CI}_{jt}$ the neighbour's production-based daily CI (no transit tracing). Imports: gross imports from panel neighbours in \% of generation plus these imports, 2017--2019. $^{\mathrm{a}}$~Imports from outside the panel (Ukraine, Belarus, Russia, Albania, Moldova, Malta) above 5\,\% of supply; not included. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember.\end{minipage}
+\end{table}
+```
+
+## tab_country_daily.tex
+
+- **file:** `tab_country_daily.tex`
+- **placement:** Main text or appendix (one row per country)
+- **label:** `tab:country_daily`
+- **caption:** Country characteristics in the daily sample
+- **notes:** 35 countries, sorted by $G_i$. $G_i$: gas share of gross electricity generation, 2017--2019 (Eurostat). $\mathit{Cap}_i$: share of fossil capacity dirtier than gas (coal, lignite, oil shale, peat, oil, solid multi-fuel) in total capacity, 2017--2019. $\mathit{RU}_i$: Russian share of gas supply (network solved on physical flows); $E_i = \mathit{RU}_i \times G_i$. CI: generation-weighted carbon intensity from daily ENTSO-E generation and Ember life-cycle emission factors, complete days only. Net imp.: net electricity imports in \% of demand (ENTSO-E load and physical flows), 2017--2019. Gas dearer: share of days in 2022 on which the marginal cost of gas exceeds that of hard coal. Days used: complete days with a CI value in \% of days from the country's first to last day. $^{\mathrm{a}}$~$G_i$ from Ember. $^{\mathrm{b}}$~$\mathit{Cap}_i$ from ENTSO-E. $^{\mathrm{c}}$~Daily data start after 2017.
+
+```latex
+\begin{table}[htbp]
+  \centering
+  \caption{Country characteristics in the daily sample}
+  \label{tab:country_daily}
+  \small
+  \input{output/tables/descriptives/tab_country_daily}
+  \par\medskip
+  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} 35 countries, sorted by $G_i$. $G_i$: gas share of gross electricity generation, 2017--2019 (Eurostat). $\mathit{Cap}_i$: share of fossil capacity dirtier than gas (coal, lignite, oil shale, peat, oil, solid multi-fuel) in total capacity, 2017--2019. $\mathit{RU}_i$: Russian share of gas supply (network solved on physical flows); $E_i = \mathit{RU}_i \times G_i$. CI: generation-weighted carbon intensity from daily ENTSO-E generation and Ember life-cycle emission factors, complete days only. Net imp.: net electricity imports in \% of demand (ENTSO-E load and physical flows), 2017--2019. Gas dearer: share of days in 2022 on which the marginal cost of gas exceeds that of hard coal. Days used: complete days with a CI value in \% of days from the country's first to last day. $^{\mathrm{a}}$~$G_i$ from Ember. $^{\mathrm{b}}$~$\mathit{Cap}_i$ from ENTSO-E. $^{\mathrm{c}}$~Daily data start after 2017.\end{minipage}
+\end{table}
+```
+
 ## tab_exposure_by_country.tex
 
 - **file:** `tab_exposure_by_country.tex`
@@ -77,6 +117,25 @@ One section per table: file, placement, suggested label, caption and notes, and 
   \input{output/tables/descriptives/tab_samples}
   \par\medskip
   \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} The panel covers 36 European countries; Russia, Ukraine and Belarus are not included. Main: flow-based exposure available and at least 12 months of electricity data in 2017--2019 (Kosovo: Ember data start in January 2022). Eurostat exposure: the Eurostat-based Russian share is also available. Balanced: carbon intensity observed in every month from January 2017 to December 2024.\end{minipage}
+\end{table}
+```
+
+## tab_summary_daily.tex
+
+- **file:** `tab_summary_daily.tex`
+- **placement:** Main text, section 3.8
+- **label:** `tab:summary_daily`
+- **caption:** Summary statistics of the daily panel
+- **notes:** Panel A: country-days with complete generation data (119,527 in 2015--2024); N counts all years. Demand and net imports only on days with 24 hours of load data. Panel B: front-month closing prices, one value per calendar day (last close carried forward). Panel C: one value per country. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember, ERA5 (C3S), investing.com, ECB, Eurostat.
+
+```latex
+\begin{table}[htbp]
+  \centering
+  \caption{Summary statistics of the daily panel}
+  \label{tab:summary_daily}
+  \input{output/tables/descriptives/tab_summary_daily}
+  \par\medskip
+  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} Panel A: country-days with complete generation data (119,527 in 2015--2024); N counts all years. Demand and net imports only on days with 24 hours of load data. Panel B: front-month closing prices, one value per calendar day (last close carried forward). Panel C: one value per country. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember, ERA5 (C3S), investing.com, ECB, Eurostat.\end{minipage}
 \end{table}
 ```
 

@@ -95,7 +95,7 @@ Order of the argument: what is observed (3.1–3.2) → what differs between cou
   - Consequence: CI measures the **fuel mix with fixed weights**. It does not pick up efficiency changes, plant-level differences or changes in upstream methane (e.g. more US LNG). Turn this into an advantage: the outcome isolates fuel switching, which is the channel the thesis is about. Name the rest as a limitation.
 - Measurement error: average factors per fuel, not plant-level. If the least efficient plants of a fuel run last in the merit order, marginal changes happen at plants dirtier than average, so changes in CI are understated. The direction of the level bias is ambiguous; with fixed factors it enters changes only through the mix and is absorbed by country fixed effects unless the within-fuel composition shifts differently by G or Cap.
 - Lifecycle vs. direct: **decided 26 Nov not to build a direct-combustion CI.** Limitation: lifecycle factors make gas relatively dirtier than direct factors, so coal–gas switching shows up slightly smaller.
-- Production-based: imports of electricity are not counted. A consumption-based CI was **decided against on 26 Nov**; named as a limitation; net imports as a mechanism outcome once the load/flow data are in.
+- Production-based: imports of electricity are not counted. ~~Consumption-based CI decided against (26 Nov)~~ revised 11 Dec (way 2): consumption-based CI as second outcome, built 16 Dec (`2_build/28_daily_load_flows.R` §4b): imports valued at the direct neighbour's daily CI. Descriptives in `3_describe/39` §7 (`tab_ci_gen_vs_cons`, `ci_gen_vs_cons_pre/_change/_series`, `numbers_for_text_ci_cons.csv`): cross-country correlation 0.97 pre-war, mean absolute gap 37 g/kWh; largest gaps SVK +146, CHE +137, AUT +103, LVA +97 / EST −100, MKD −70. ⚠️ Placeholders: imports from outside the panel (UKR, BLR, RUS, ALB, MDA, MLT) not valued (LTU 28 % of supply, LVA 10 %, FIN 8 %, HUN 7 %, EST 6 %, MNE 5 %); neighbour's incomplete days → its monthly CI.
 - Other fossil = 700 g/kWh also for oil shale (EST) and peat (FIN, IRL), whose direct emissions are higher. Follows Ember; name it.
 
 ### 3.2.2 Monthly CI (Ember, comparison and robustness)
@@ -324,15 +324,17 @@ Points: (1) the declared-origin problem in A spreads to all its customers; (2) E
 
 ## 3.8 Descriptive statistics and figures
 
-**Numbers to quote (daily panel, 34 countries, 2015–2024)**
-- Daily CI: mean 347, median 312, SD 238, min 0, max 1,089 g/kWh.
-- Generation-weighted CI of all countries by year: 2015 355 · 2016 346 · 2017 352 · 2018 339 · 2019 306 · 2020 283 · 2021 298 · **2022 312** · 2023 267 · 2024 243 g/kWh. So 2022 interrupts the falling trend (+14 on 2021) and the fall resumes in 2023.
+**Numbers to quote (daily panel, 35 countries, 2015–2024; 16 Dec: from `output/tables/descriptives/numbers_for_text_daily.csv`, `3_describe/39_daily_data_chapter.R`, complete days only: 119,527 of 119,936 country-days)**
+- Daily CI: mean 348, median 311, SD 241, min 0, max 1,089 g/kWh.
+- Generation-weighted CI of all countries by year: 2015 355 · 2016 345 · 2017 351 · 2018 338 · 2019 305 · 2020 282 · 2021 297 · **2022 311** · 2023 264 · 2024 241 g/kWh. So 2022 interrupts the falling trend (+14 on 2021) and the fall resumes in 2023 (figure `ci_by_year`).
+- Gas dearer than coal (mean share of days over countries): 2015 100 % · 2016 88 % · 2017 75 % · 2018 88 % · 2019 16 % · 2020 3 % · 2021 59 % · **2022 98 %** · 2023 32 % · 2024 32 % (figure `switch_by_year`).
+- G_i and Cap_i: correlation −0.38; medians 11.0 % / 18.8 %; above both medians only IRL, GRC, TUR, HUN, ROU, MKD (figure `g_vs_cap`).
 - Country examples, CI 2017–19 → 2022 → 2023: POL 881 → 797 → 714; DEU 445 → 436 → 382; ITA 392 → **406** → 350; BGR 513 → **543** → 401; NLD 515 → 462 → 408; GRC 583 → 395 → 343; ESP 283 → 211 → 158; HUN 313 → 254 → 227; CZE 544 → 501 → 454; AUT 151 → 139 → 96.
 
 **Tables**
 - Table 1: data sources (variable, source, frequency, coverage) from `docs/sources.md`.
-- Table 2: country characteristics: G_i, Cap_i, RU_i (flow, Eurostat), E_i, CI pre-war, 2022, 2023, daily coverage, flags. 🔨 to update with Cap_i and daily CI (`3_describe/35_data_chapter_tables.R`, currently monthly).
-- Table 3: summary statistics of the daily panel (CI, generation, weather, prices, MC, spread, switch), pre-war vs. 2022. 🔨 to build.
+- Table 2: country characteristics: G_i, Cap_i, RU_i, E_i, daily CI 2017–19 / 2022 / 2023, net imports, share of 2022 days with gas dearer, usable days. ✅ 16 Dec `tab_country_daily.tex` (`3_describe/39_daily_data_chapter.R`). The E_i table `tab_exposure_by_country` (35) stays for part 2.
+- Table 3: summary statistics of the daily panel, 2017–19 / 2022 / 2023 (CI, generation, shares, demand, net imports, weather, MC, spread, switch; prices; country variables). ✅ 16 Dec `tab_summary_daily.tex`.
 
 **Figures (exist)**
 - `country_daily/daily_ci_all_countries.pdf`: daily CI of all countries, sorted by G (main descriptive figure).
@@ -341,8 +343,7 @@ Points: (1) the declared-origin problem in A spreads to all its customers; (2) E
 - E_i: `exposure_by_country`, `ru_share_vs_gas_share`, `ru_share_flows_vs_eurostat` (`3_describe/34`, `35`); pipeline flow maps (`3_describe/32`) as motivation for the network method.
 
 **Figures (to build, suggestions)**
-- G_i × Cap_i scatter with country labels (shows the small high-high cell).
-- Share of days with gas dearer than coal by year, or the spread over time with the 2022 spike.
+- ✅ 16 Dec: `g_vs_cap`, `switch_by_year`, `ci_by_year` (`3_describe/39`).
 
 ---
 
@@ -369,6 +370,6 @@ Points: (1) the declared-origin problem in A spreads to all its customers; (2) E
 - [ ] **NLD** daily coverage gap growing after 2021: robustness without NLD, or note
 - [ ] MKD (+74) and AUT (+15) gaps to Ember: cause
 - [ ] CZE flow vs. Eurostat gap (0.65 vs. 0.97): explain
-- [ ] Load and flows download (demand, net imports)
-- [ ] Table 2 update and Table 3 (daily summary statistics)
+- [~] Load and flows: built 16 Dec (`2_build/28_daily_load_flows.R`); Kaliningrad and Luxembourg borders still downloading, then rerun 28, 29, 39
+- [x] Table 2 update and Table 3 (daily summary statistics), 16 Dec
 - [ ] Policy indicator sources: exact URLs; Ember download date in `docs/sources.md`

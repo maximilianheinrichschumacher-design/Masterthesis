@@ -89,7 +89,7 @@ How much did Europe's dependence on gas raise the carbon intensity of electricit
 | ENTSO-E → daily generation by Ember category, daily CI | `2_build/26_daily_ci.R` | done 10 Dec (decision 1 mapping) |
 | Validation: daily CI → monthly vs Ember `ci_gen` | in `26_daily_ci.R` → `output/tables/checks/daily_ci_vs_ember.csv` | 10 Dec: ≤ 2 g/kWh for most; NLD +71 (ENTSO-E covers 91 %), MKD +74, ITA +17, AUT +15 (cause open), SWE −0.1; CHE, CYP, XKX poor |
 | Daily country pages | `3_describe/37_daily_country_pages.R` | done 8 Dec (provisional) |
-| Daily panel: country × day with G_i, Cap_i, E_i, weather, prices, MC | `2_build/28_daily_panel.R` | done 10 Dec (119,936 × 54; joins only) |
+| Daily panel: country × day with G_i, Cap_i, E_i, weather, prices, MC | `2_build/29_daily_panel.R` | done 10 Dec (119,936 × 54; joins only) |
 | NLD fix: NED.nl hourly solar, onshore/offshore wind, mix CO2 factor (2016–2024) | `1_download/19_ned_download.py`, `2_build/26_daily_ci.R` §3b | done 11 Dec (36/36 files; CI 2016–19 now −9 to +6 g/kWh vs Ember, 2020–24 still +33 to +57 → decision A) |
 | Load and cross-border flows (demand, net imports) | `1_download/17_entsoe_load_flows.py` | running (restarted 12 Dec after overnight network drop): load 314/330, flows 134/1,760 border-years; ~2 days left |
 | ENTSOG daily gas flows (Dec 2021–2024) | `1_download/20_entsog_flows.py --start 2021-12` | running 12 Dec (pagination bug fixed: first run kept only the first page) |

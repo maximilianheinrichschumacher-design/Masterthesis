@@ -28,7 +28,7 @@ Rule of thumb as in the data chapter: the main text says *what* and *why*; the *
 | 3.5 Wind, solar | Daily capacity factors, C3S ADM0 | `1_download/12_era5_download.py` | ✅ downloaded |
 | 3.5 Degree days | C3S definition rebuilt daily from gridded t2m + C3S pop weights | `1_download/13_era5_t2m_grid.py` → `2_build/27_weather_daily.R` | ✅ 10 Dec, check passed |
 | 3.5 Hydro | Monthly IWP value on every day of the month | `2_build/27_weather_daily.R` | ✅ |
-| 3.6 Daily panel | country × day, all of the above | `2_build/28_daily_panel.R` → `daily_panel.rds` | ✅ 10 Dec (joins only; K_t and samples not yet) |
+| 3.6 Daily panel | country × day, all of the above | `2_build/29_daily_panel.R` → `daily_panel.rds` | ✅ 10 Dec (joins only; K_t and samples not yet) |
 | 3.6 Samples | same runs on several samples; unequal series lengths allowed; CYP kept (alternative source searched) | estimation script | ✅ decided 10 Dec |
 | (mechanism) | Load and cross-border flows (demand, net imports) | `1_download/17_entsoe_load_flows.py` | ⏳ download slow (server errors) |
 | 4.1 Main design | Spec A: G × Cap × crisis | estimation script | 🔨 (14–18 Dec) |

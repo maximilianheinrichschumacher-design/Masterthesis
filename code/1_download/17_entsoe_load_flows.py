@@ -108,10 +108,19 @@ def borders(panel):
     return sorted(out)
 
 
+# 16 Dec 2026: borders missing from entsoe-py's neighbour map, found when
+# comparing annual net imports with Ember: Kaliningrad is its own area
+# (RU_KGD, ~3 TWh/yr to LTU; "RU" has no data at the LT border), and
+# Luxembourg has no borders in the map at all (DE -> LU ~4.5 TWh/yr,
+# BE <-> LU). Run with --extra.
+EXTRA_BORDERS = [("RU_KGD", "LT"), ("LT", "RU_KGD"), ("DE", "LU"), ("LU", "DE"),
+                 ("BE", "LU"), ("LU", "BE"), ("FR", "LU"), ("LU", "FR")]
+
+
 def out_path(kind, key, year):
     if kind == "load":
         return DIRS["load"] / f"{key}_{year}.csv"
-    a, b = key
+    a, b = (k.replace("_", "") for k in key)                 # RU_KGD -> RUKGD
     return DIRS["flows"] / f"{a}_{b}_{year}.csv"            # flow from a to b
 
 
@@ -144,6 +153,8 @@ def main():
     ap.add_argument("--kinds", nargs="*", default=KINDS, choices=KINDS)
     ap.add_argument("--part", default="1/1",
                     help="k/n: run only every n-th task starting at k (parallel runs)")
+    ap.add_argument("--extra", action="store_true",
+                    help="only the borders in EXTRA_BORDERS (16 Dec 2026)")
     args = ap.parse_args()
     k, n = (int(x) for x in args.part.split("/"))
 
@@ -155,9 +166,11 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
 
     tasks = []
-    if "load" in args.kinds:
+    if args.extra:
+        tasks = [("flows", b, y) for b in EXTRA_BORDERS for y in args.years]
+    elif "load" in args.kinds:
         tasks += [("load", iso3, y) for iso3 in args.countries for y in args.years]
-    if "flows" in args.kinds:
+    if "flows" in args.kinds and not args.extra:
         tasks += [("flows", b, y) for b in borders(args.countries) for y in args.years]
     tasks = tasks[k - 1::n]
     print(f"part {k}/{n}: {len(tasks)} tasks", flush=True)

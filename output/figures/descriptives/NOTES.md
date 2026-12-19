@@ -2,6 +2,13 @@
 
 Title, subtitle and caption removed from each PDF (draft text for the LaTeX caption and notes), plus a suggested label. Written by save_thesis(); do not edit by hand.
 
+## ci_by_year.pdf
+
+- **label:** `fig:ci_by_year`
+- **title:** Carbon intensity of generation by year
+- **subtitle:** gCO2e/kWh, generation-weighted (sum of emissions / sum of generation); groups: median of G_i
+- **caption:** Complete days only. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl; Ember life-cycle emission factors.
+
 ## ci_change_vs_exposure.pdf
 
 - **label:** `fig:ci_change_vs_exposure`
@@ -16,6 +23,27 @@ Title, subtitle and caption removed from each PDF (draft text for the LaTeX capt
 - **subtitle:** gCO2e/kWh, deviation from each country's 2017–2019 mean of the same calendar month; quarterly means
 - **caption:** Groups: thirds of the 35 main-sample countries by exposure (flows), 2017–2019; lines are unweighted means over the 31 countries observed in every quarter (AUT, BEL, BGR, CHE, CYP, CZE, DEU, DNK, ESP, EST, FIN, FRA, GBR, GRC, HUN, IRL, ITA, LTU, LVA, MKD, MLT, MNE, NLD, NOR, POL, PRT, ROU, SRB, SVK, SVN, SWE). Shaded: base period; dashed line: invasion. Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat.
 
+## ci_gen_vs_cons_change.pdf
+
+- **label:** `fig:ci_gen_vs_cons_change`
+- **title:** Change in carbon intensity, 2022 vs 2017–2019
+- **subtitle:** gCO2e/kWh; sorted by the production-based change
+- **caption:** Complete days only. Sources: ENTSO-E, Ember.
+
+## ci_gen_vs_cons_pre.pdf
+
+- **label:** `fig:ci_gen_vs_cons_pre`
+- **title:** Production- vs consumption-based carbon intensity, 2017–2019
+- **subtitle:** gCO2e/kWh; dashed: 45-degree line; above: imports dirtier than own generation; bold: gap above 40
+- **caption:** Consumption-based: imports valued at the exporting neighbour's daily CI (no transit tracing). Imports from outside the panel (UKR, BLR, RUS, ALB, MDA, MLT) not valued. Sources: ENTSO-E, Ember.
+
+## ci_gen_vs_cons_series.pdf
+
+- **label:** `fig:ci_gen_vs_cons_series`
+- **title:** Production- and consumption-based carbon intensity, daily data
+- **subtitle:** gCO2e/kWh, 30-day centred means; panels sorted by the import share of supply 2017–2019 (highest first)
+- **caption:** Consumption-based: imports valued at the exporting neighbour's daily CI. Sources: ENTSO-E, Ember.
+
 ## cutoff_vs_kept.pdf
 
 - **label:** `fig:cutoff_vs_kept`
@@ -27,6 +55,13 @@ Title, subtitle and caption removed from each PDF (draft text for the LaTeX capt
 - **title:** Exposure to Russian gas in power generation, by country
 - **subtitle:** E_i = Russian share of gas supply × gas share of generation, 2017–2019 (flow-based); colours: thirds of the main sample
 - **caption:** Main sample, 35 countries. Sources: IEA Gas Trade Flows, ENTSOG, Eurostat, Ember.
+
+## g_vs_cap.pdf
+
+- **label:** `fig:g_vs_cap`
+- **title:** Gas dependence and switching capacity
+- **subtitle:** Gas share of generation G_i against dirtier-than-gas capacity share Cap_i, 2017–2019; dashed: medians; ochre: above both medians (n = 6); correlation -0.38
+- **caption:** Daily sample, 35 countries. Sources: Eurostat nrg_bal_peh, nrg_inf_epc, ENTSO-E (GBR, CHE capacity), Ember.
 
 ## ru_share_flows_vs_eurostat.pdf
 
@@ -48,4 +83,10 @@ Title, subtitle and caption removed from each PDF (draft text for the LaTeX capt
 - **title:** Russian share of gas supply by exposure group
 - **subtitle:** Quarterly mean of monthly shares (physical flows); groups = thirds of exposure 2017–2019
 - **caption:** Groups: thirds of the 35 main-sample countries by exposure (flows), 2017–2019; lines are unweighted means over the 31 countries observed in every quarter (AUT, BEL, BGR, CHE, CYP, CZE, DEU, DNK, ESP, EST, FIN, FRA, GBR, GRC, HUN, IRL, ITA, LTU, LVA, MKD, MLT, MNE, NLD, NOR, POL, PRT, ROU, SRB, SVK, SVN, SWE). Shaded: base period; dashed line: invasion. Sources: Ember, IEA Gas Trade Flows, ENTSOG, Eurostat.
+
+## switch_by_year.pdf
+
+- **label:** `fig:switch_by_year`
+- **title:** When gas was dearer than coal
+- **caption:** Marginal costs as Liebensteiner & Kimani (2026): fuel price / efficiency + EUA × emission factor / efficiency. Sources: investing.com (TTF, API2, EUA), ECB, Eurostat.
 
