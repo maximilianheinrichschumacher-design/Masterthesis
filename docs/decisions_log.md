@@ -559,3 +559,319 @@ Full log with reasons and checks: Claude Doc "Data Cleaning Log"
 - Neue Option --start (YYYY-MM): Monate vor dem 5-Jahres-Fenster der API
   (vor Dez 2021) liefern nur "archived" und werden übersprungen.
   Offen: 2015 bis Nov 2021 aus den TP Archives holen?
+
+## Regionale Gaspreise (Hub-Preise) in den Datenteil (20. Dez 2026)
+- Entscheidung des Nutzers: Die Hub-Spread-Idee vom 14. Dez wird jetzt in
+  den Datenteil aufgenommen (gehört zu Preisen und Grenzkosten), bevor der
+  Datenteil abgeschlossen wird.
+- Begründung: Die Kernaussage ist, dass Gaspreise regional auseinanderliefen
+  (Knappheit, Transportengpässe: LNG-Zugang, Interkonnektoren). Ein
+  einheitlicher TTF-Preis für alle Länder unterstellt genau das weg.
+- Folge: Gaspreis p_gas,it länderspezifisch -> MC_gas,it, Schalter und
+  Spread länderspezifisch. TTF-Version bleibt als Robustheit (wie L&K).
+- Noch offen (nacheinander entscheiden): (1) Quellen je Hub und Abdeckung
+  2015-2024, (2) Zuordnung Land -> Hub für Länder ohne eigenen Hub,
+  (3) Umgang mit Tagen ohne Notierung, (4) Rolle in der Schätzung
+  (Hauptdesign vs. Erweiterung) und Endogenität des lokalen Preises
+  (Instrument: Vorkriegs-Exposition x russische Lieferkürzung).
+- Erste Einschätzung (aus dem Gedächtnis, zu prüfen): NBP und MIBGAS 2022
+  deutlich unter TTF, PEG zeitweise; CEGH/THE meist nahe TTF. 2022 bliebe
+  der binäre Schalter wohl fast überall 1; Unterschiede v. a. im Spread.
+
+## Wirkungsgrade: L&K zuerst, jährlich (21. Dez 2026)
+- Entscheidung des Nutzers: L&K ist Hauptquelle. Neue Regel je Land,
+  Brennstoff und Jahr 2015-2024: (1) L&K Tabelle A2, Jahreswerte 2015-2024
+  (CZE DEU IRL ITA NLD POL), wie bei L&K selbst; (2) sonst Eurostat, fest
+  2017-19 (reine Stromkraftwerke, Abdeckung >= 50 % und >= 1 TWh/Jahr);
+  (3) sonst Jahresmittel der sechs L&K-Länder (Gas 0,549-0,560,
+  Steinkohle 0,408-0,423).
+- Begründung: L&K-Werte sind kapazitätsgewichtete Ingenieurwerte (Platts x
+  Tabelle A1) und ändern sich nur bei Zu- und Abgängen von Anlagen, nicht
+  mit dem Einsatz; Jahreswerte sind daher nicht endogen. Eurostat misst den
+  realisierten Betrieb und bleibt deshalb vorkriegs-fest.
+- Ersetzt die Reihenfolge vom 7. Dez (Eurostat vor L&K, alles fest
+  2017-19). Diese bleibt als Robustheit (rho_es_first, gas_dearer_esfirst).
+- Quellen jetzt: Gas 6 L&K / 8 Eurostat / 22 L&K-Mittel; Steinkohle
+  6 / 7 / 23 (36 Länder inkl. MLT). Tabelle A2 endet 2024: 2025 übernimmt
+  die L&K-Werte von 2024 (Flag rho_carried; Werte ändern sich nur bei
+  Anlagenzu- und -abgängen). Grenzkosten damit für alle Preistage
+  2015-2025 (Wunsch des Nutzers: 2025 nicht streichen, sondern erweitern). Schalter-Übereinstimmung mit alter Reihenfolge 97,8 %,
+  mit L&K-Mittel für alle 93,8 %. Anteil Gas teurer 2022: 98 % -> 99 %.
+- Skripte: 2_build/23_efficiency.R, 25_marginal_costs.R; Tabellen
+  tab_efficiency, tab_efficiency_vs_lk (39_daily_data_chapter.R).
+
+## UK-CO2-Preis: UKA eingelesen (21. Dez 2026)
+- Entscheidung des Nutzers: UK-CO2-Preis aufnehmen; täglich statt ICAP
+  (ICAP nur wöchentlich/Auktionen). Quelle: investing.com, ICE UKA
+  Front Month (UKAc1), GBP/t, 19 Mai 2021 - 31 Dez 2025, 1.168 Handelstage,
+  vom Nutzer heruntergeladen. Achtung: Datumsformat TT/MM/JJJJ.
+- 24_prices.R: uka_gbp_t, gbp_per_eur (EZB), uka_eur_t = GBP/t / (GBP je EUR);
+  Vortrag nur ab dem ersten Kurs, vor 19 Mai 2021 NA.
+- Schweiz: kein eigener Preis. CHE hat ab 2016 keine fossile Erzeugung,
+  CH-ETS seit 2020 mit EU-ETS verknüpft -> EUA.
+- Entschieden (21. Dez): GBR bis 31.12.2020 EUA (Übergangsphase, EU-Recht
+  gilt; Quelle des Nutzers). 1.1.-18.5.2021: EUA als Näherung (UK-ETS gilt,
+  aber noch kein Marktpreis); Robustheit ohne GBR in diesem Zeitraum.
+- Carbon Price Support (21. Dez): Sätze vom Nutzer geprüft, HMRC
+  Environmental Taxes Bulletin, Tabelle 3 (Stand 31.3.2026, PDF im
+  Rohdatenordner): 9,55 GBP/t ab 1.4.2014, 18,08 ab 1.4.2015, 18,00 ab
+  1.4.2016 (keine spätere Änderung). Gilt nur in Großbritannien; GBR-Daten
+  (NESO) = Großbritannien ohne Nordirland. Umrechnung mit EZB-Tageskurs.
+- Umsetzung 25_marginal_costs.R: p_co2 = EUA für alle außer GBR; GBR =
+  (EUA bis 18.5.2021, dann UKA) + CPS. EUA-für-alle als Spalten *_eua.
+- Noch offen: GBR-Preis im Hauptdesign (so umgesetzt, Vorschlag) oder nur
+  Robustheit (L&K: EUA für alle). Nachgelagert (29, 37, 39) noch nicht neu
+  gerechnet.
+- Länder außerhalb des EU-ETS (21. Dez, Entscheidung des Nutzers): kein
+  CO2-Preis (p_co2 = 0), Grenzkosten nur über den Brennstoffpreis.
+  Zuordnung über ets_periods (00_setup.R): BIH, MKD, MNE, SRB, TUR, XKX
+  ganze Periode; CHE vor 2020 (keine fossile Erzeugung ab 2016). Nationale
+  Systeme (z. B. Montenegro) bewusst nicht berücksichtigt. Robustheit
+  *_eua: EUA für alle.
+
+## Hub-Preise: Databento geprüft (21. Dez 2026)
+- Kostenlose Metadaten-Prüfung (1_download/21_databento_metadata.py,
+  output/tables/checks/databento_metadata.csv): NDEX.IMPACT und IFEU.IMPACT
+  erst ab 23.12.2018. 2015-2018 fehlt, Vorkriegsbasis 2017-2019 nur teilweise.
+- Tagesbalken (ohlcv-1d) nur an Handelstagen: CEGH 43, PEG 142 Tage in
+  2019-2025 -> unbrauchbar; Settlement-Preise (statistics) wären nötig
+  (ca. 17 USD für THE, PSV, CEGH, PEG, NBP).
+- Entscheidung des Nutzers: vorerst nicht kaufen; Nutzer sucht eine andere
+  Quelle mit Abdeckung ab 2015. Databento bleibt Rückfalloption ab 2019.
+- Entscheidung des Nutzers (21. Dez): regionale Gaspreise nur als Fokus auf
+  die Krise (2022), wo die Hub-Abstände groß sind und Daten verfügbar sind.
+  Hauptanalyse bleibt TTF 2015-2025. Offen: genaues Fenster, Quelle (Databento
+  Settlement vs. SAP für GBR), Produkt (Front Month vs. Spot), Iberische
+  Ausnahme (Gaspreis für Strom in ESP/PRT gedeckelt 15.6.2022-31.12.2023).
+- UK SAP (National Gas, "SAP, Actual Day", p/kWh) vom Nutzer geladen:
+  nur 20.12.2021-31.12.2025, täglich lückenlos.
+
+## Hub-Preise: Databento geladen, Abdeckung geprüft (21. Dez 2026)
+- Download 1_download/22_databento_hubs.py (Freiguthaben des Nutzers,
+  20,32 USD): Front Month (.c.0), Settlement-Preise (statistics, stat_type 3),
+  23.12.2018-31.12.2025; THE (GNM), PSV (IGA), CEGH (AVM), PEG, NBP (GWM).
+  Rohdaten unverändert in raw_dir/07. Fuel and Carbon Prices/databento/full.
+- Abdeckung: THE, PSV, NBP ab 26.12.2018, CEGH ab 5.8.2019, je jeder
+  Handelstag, keine Lücke > 4 Tage. PEG erst ab 20.6.2022 und Lücke
+  13.2.-22.6.2023 (93 Handelstage fehlen).
+- NBP in Pence/Therm -> EUR/MWh: /100 /0,0293071 / (GBP je EUR).
+- Prüfen: was ist GNM vor Okt 2021 (THE existiert erst seit 1.10.2021)?
+
+## Hub-Preise: drei Versionen (22. Dez 2026)
+- Entscheidung des Nutzers: Gaspreis in drei Versionen.
+  (1) TTF Front Month für alle Länder, 2015-2025 (Hauptanalyse, wie L&K).
+  (2) Hubs Front Month (Databento: THE, PSV, CEGH, PEG, NBP); übrige
+      Länder bekommen ihren zugeordneten Hub; Krisenfenster.
+  (3) Hubs Day-ahead für so viele Hubs wie möglich (PVB/MIBGAS, UK SAP,
+      ggf. PL/HU); Krisenfenster.
+- Prioritäten: ZTP (BEL) entfällt, BEL bekommt TTF (ZTP lief eng mit TTF).
+  PVB (ESP, PRT) am wichtigsten (2022 deutlich unter TTF, gasreich,
+  Iberische Ausnahme). PL, HU nachrangig (liefen mit THE bzw. CEGH);
+  nur falls günstig verfügbar.
+- Offen: Version 3 braucht Day-ahead auch für TTF, THE, PSV, CEGH (sonst
+  Produktmischung); Kandidat: ICE-Endex-Tageskontrakte auf Databento
+  (TTL, TGP, PSL, AVL; Zuordnung zu Hubs noch prüfen, kleiner Kauf). PEG
+  Day-ahead: keine freie Quelle bekannt. Länderzuordnung, Fenster,
+  Iberische Ausnahme, fehlende Notierungstage weiter offen.
+
+## Hub-Preise: Day-ahead auf Databento geprüft (22. Dez 2026)
+- Testdownload Juni 2022 (0,03 USD, Freiguthaben, Zustimmung des Nutzers),
+  1_download/23_databento_dayahead.py, Rohdaten in
+  raw_dir/07. Fuel and Carbon Prices/databento/dayahead_test.
+- Zuordnung (ICE-Produktseiten, Preise passen zu den Front-Month-Reihen,
+  Korrelation >= 0,98): TFE = TTF Daily (physisch, ab 2019), TTL = TTF Daily
+  Financial ICIS (ab Ende 2020), TGP = THE Daily (physisch, ab Frühjahr 2022),
+  TGN = THE Daily Financial ICIS (ab Frühjahr 2022), PSL = PSV Daily
+  Financial ICIS (ab Frühjahr 2022), AVL = CEGH Daily (physisch, ab Aug 2021).
+- Juni 2022: PSV und CEGH Day-ahead meist 1-5 EUR/MWh über TTF, THE fast
+  gleich TTF. Physisch und ICIS weichen nur an einzelnen Tagen ab.
+- Vollständiger Download (2019-2025, kontinuierlich) kostet ca. 1,55 USD;
+  noch nicht gemacht (Zustimmung des Nutzers nötig).
+- Einschränkung: THE- und PSV-Day-ahead erst ab Frühjahr 2022, CEGH ab
+  Aug 2021; Version 3 deckt daher den Anlauf und März 2022 nicht ab.
+- Vollständiger Download erledigt (22. Dez, 1,63 USD, Zustimmung des Nutzers):
+  raw_dir/.../databento/dayahead_full. Settlement-Abdeckung (Handelstage,
+  keine Lücke > 5 Tage): TFE 24.12.2018-31.12.2025 (1.809 Tage), TTL ab
+  7.12.2020, AVL ab 15.11.2021, TGP/TGN/PSL ab 9.5.2022, alle bis 31.12.2025.
+  Noch nicht in 24_prices.R eingelesen.
+
+## Hub-Preise: Version 3 gestrichen, PVB Month-ahead (22. Dez 2026)
+- Entscheidung des Nutzers: Version 3 (Day-ahead) entfällt. Begründung im
+  Text: Day-ahead-Kontrakte der meisten Hubs auf ICE erst ab Mai 2022
+  gelistet; Handel davor v. a. auf EEX/PEGAS (kostenpflichtig). Es bleiben
+  (1) TTF Front Month für alle (Hauptanalyse) und (2) Hubs Front Month.
+- Day-ahead-Rohdaten (Databento, 1,63 USD) bleiben im Rohdatenordner.
+- Spanien/Portugal: PVB Month-ahead von MIBGAS (Produkt GMAES, laut
+  Gemini-Recherche des Nutzers in den Jahresdateien MIBGAS_Data_YYYY.xlsx,
+  Blatt "Trading Data PVB&VTP"; ungeprüft). Nutzer lädt die Dateien.
+  Zu prüfen: Abdeckung/Liquidität, Preisfeld (Last Price vs. Daily
+  Reference Price), Rollierung. Rückfall: PVB Day-ahead als Ausnahme.
+- Weiter offen: PEG-Lücken in Version 2 (Vorschlag: FRA dann TTF mit Flag,
+  Robustheit ohne FRA), Länderzuordnung, Iberische Ausnahme, Krisenfenster.
+
+## PVB Month-ahead (MIBGAS) geprüft (22. Dez 2026)
+- Nutzer hat MIBGAS-Jahresdateien geladen: raw_dir/07. Fuel and Carbon
+  Prices/Spanish (2015-2020 .xlsx, 2021-2025 .csv).
+- Produkt GMAES (PVB Month-ahead, Lieferung im Folgemonat) vorhanden.
+  Formate verschieden: xlsx (Blatt "Trading Data"/"Trading Data PVB") mit
+  Daily Reference Price, Last Daily Price, Volumen; csv nur eine Spalte
+  "MIBGAS Daily Price" (Definition noch unklar).
+- Abdeckung: 2016 35, 2017 117 Tage mit Preis (illiquide); ab 2018
+  242-255 Tage; 2021-2025 1.262 von 1.284 Handelstagen mit Preis.
+- Plausibel: 2022 PVB im Mittel 28 EUR/MWh unter TTF Front Month
+  (investing.com), an 97 % der Tage darunter; Q3 2022 -60. 2021, 2023-2025
+  nahe TTF (Korrelation 0,99-1,00).
+- Offen: Definition des csv-Preises (Reference vs. Last); Rollierung
+  (GMAES handelt bis Monatsende, ICE-Front-Month rollt früher).
+- Nachtrag (22. Dez): Nutzer hat 2021-2025 auch als .xlsx geladen. Der
+  csv-Preis "MIBGAS Daily Price" ist der Last Price (2021: 232 von 237 Tagen
+  gleich, 2024: 256/256, 2025: 255/256) und gleich dem EOD Price, wo es den
+  gibt (EOD nur 1.6.2021-2023; 2022: 257/258, 2023: 255/255). EOD und Last
+  sind also praktisch dieselbe Reihe.
+- Vorschlag (noch nicht entschieden): Last Price durchgehend (2018-2020
+  "Last Daily Price" aus xlsx, mehr Tage als Reference Price; 2021-2025
+  Last Price/EOD). Am nächsten an der ICE-Settlement-Logik (Tagesschluss).
+- Entschieden (22. Dez, Nutzer): PVB-Preis = Last Price durchgehend
+  (2018-2020 "Last Daily Price" aus xlsx, 2021-2025 Last Price/EOD).
+
+## Land -> Hub: Flussregel, Basis 2021 (22. Dez 2026)
+- Entscheidung des Nutzers: Zuordnung über das Gasnetz statt Luftlinie
+  (Luftlinie ergab Fehlzuordnungen ohne Leitung, z. B. Westbalkan -> PSV,
+  und knappe Gleichstände). Basisjahr 2021 (Netz zu Krisenbeginn, mit
+  TurkStream ab 2020, TAP ab Nov 2020, LNG Krk 2021); 2017-19 als Vergleich.
+- Regel: (1) eigener Hub; (2) integrierte Marktzone (BEL, LUX -> TTF,
+  PRT -> PVB); (3) sonst größte Pipelinequelle unter europäischen Ländern
+  (gas_pair_flows_monthly.rds), rückwärts verfolgt bis zu einem Hubland;
+  LNG -> TTF; Importe von außerhalb (RUS, BLR, UKR, NOR, DZA, AZE, ...)
+  ausgelassen (kein Hubpreis); Kreis -> nächstgrößte eigene Quelle.
+- Ergebnis 2021: TTF: NLD BEL LUX LTU LVA EST FIN POL TUR HRV ROU BGR SRB
+  MKD; THE: DEU CZE SVK DNK SWE CHE; CEGH: AUT HUN SVN (GRC); PSV: ITA;
+  PEG: FRA; NBP: GBR IRL; PVB: ESP PRT. CYP, MNE, XKX ohne Gasnetz.
+  2017-19 abweichend nur HRV ROU BGR SRB MKD (-> CEGH).
+- Offen: GRC (2021 CEGH nur über 4-%-Kette BGR > ROU > HUN > AUT):
+  Mindestanteil je Schritt (-> TTF) oder PSV über TAP. BIH, NOR fehlen in
+  den Paarflüssen (Vorschlag BIH wie SRB -> TTF, NOR -> TTF).
+  Schwächen für den Text: Bruttoflüsse enthalten Transit; Anteile beziehen
+  sich nur auf europäische Importe.
+- Entschieden (22. Dez, Nutzer): Mindestanteil 10 % je Kettenschritt
+  (Anteil an den europäischen Importen). Ergebnis: nur GRC ändert sich
+  (CEGH -> TTF über LNG 43 %); alle anderen Zuordnungen 2021 unverändert
+  (LVA/EST bleiben TTF, Kette über den Rückfall). GRC = PSV (über TAP) als
+  Robustheit. BIH -> TTF (wie SRB), NOR -> TTF (Vorschlag, fehlen in den
+  Paarflüssen).
+
+## Iberische Ausnahme (RDL 10/2022) geprüft (22. Dez 2026)
+- Recherche des Nutzers (KI-Zusammenfassung, Quellen dort: RDL 10/2022
+  BOE-A-2022-7843, Art. 2.1 b und 3.1; DL 33/2022 PT; RDL 3/2023;
+  RDL 17/2022): Kohlekraftwerke sind anspruchsberechtigt; ein einheitlicher
+  Betrag Y = max(0, (P_GN - P_RGN)/0,55) je MWh_el für alle berechtigten
+  Anlagen (Gas und Kohle). Damit hebt sich Y in der Differenz
+  MC_gas - MC_kohle auf: Schalter und Spread unverändert, nur Niveaus
+  verzerrt. Kraft-Wärme-Kopplung erst ab RDL 17/2022 (Sep 2022) einbezogen.
+  Deckel: 40 EUR/MWh Jun-Dez 2022, +5 je Monat (Jan 45, Feb 50), ab März
+  2023 55 bis 65 im Dez 2023.
+- Eigene Prüfung mit MIBGAS-Blatt PGN_RD_10_2022 (P_GN täglich, 15.6.2022-
+  1.1.2024): P_GN über dem Deckel bis 26.2.2023; März-Dez 2023 max. 51,67
+  < 55, also nie bindend. Mittleres Y: Jun 2022 130, Aug 222, Okt 39,
+  Dez 113, Jan 2023 28, Feb 5 EUR/MWh_el.
+- Vorschlag: Hauptspezifikation ohne Anpassung (Schalter/Spread exakt
+  unverändert, solange MC nicht bei 0 abgeschnitten wird); im Text
+  erwähnen; Robustheit ohne ESP/PRT 15.6.2022-26.2.2023. Nicht entschieden.
+- Primärquelle (BOE-Text Art. 2-3) vor dem Zitieren selbst prüfen.
+- Krisenfenster für Version 2: vom Nutzer vertagt (22. Dez). Hubpreise
+  werden über die volle verfügbare Periode gebaut; das Fenster wird erst in
+  der Schätzung gesetzt.
+
+## Hub-Preise in die Pipeline gebaut (22. Dez 2026)
+- Neu: 2_build/24a_hub_settlements.py (Databento-Settlements -> data/
+  processed/hub_settlements.csv; finaler Settlement-Wert je Handelstag),
+  2_build/24b_hub_prices.R (hub_prices_daily.rds: TTF investing.com,
+  THE/PSV/CEGH/PEG/NBP Databento, PVB MIBGAS GMAES Last Price ab 2018;
+  Vortrag <= 7 Tage, längere Lücken NA), 2_build/24c_hub_assignment.R
+  (hub_assignment.rds, Flussregel Basis 2021, 10 %).
+- 25_marginal_costs.R: neue Spalten hub, p_gas_hub, mc_gas_hub,
+  spread_hub, gas_dearer_hub, hub_ttf_fallback, the_pre_merger,
+  iberian_cap_binding. Ohne Hubpreis -> TTF (Flag).
+- 2022, Anteil Tage Gas teurer (TTF -> Hub): NBP-Länder 0,92 -> 0,74,
+  PVB-Länder 0,96 -> 0,81, PEG 0,89 -> 0,86 (47 % TTF-Rückfall), übrige ~1.
+- 29_daily_panel (119.936 x 85), 37 und 39 neu gerechnet (enthält auch die
+  CO2-Preis-Änderungen vom 21. Dez).
+- Vorläufig gesetzt, vom Nutzer noch zu bestätigen: Vortrag max. 7 Tage,
+  PVB-Start 2018, TTF-Rückfall bei fehlendem Hubpreis, THE vor Okt 2021
+  behalten (Flag), keine Anpassung für die Iberische Ausnahme (Flag).
+- Deskriptive (22. Dez): 3_describe/41_hub_prices.R -> Abbildungen
+  hub_minus_ttf, mc_gas_diff_2022; Tabelle tab_hub_mc_diff (+ NOTES.md);
+  checks/hub_mc_diff_country_year.csv. 2022 MC-Gas Hub minus TTF:
+  ESP -56, PRT -50, IRL -50, GBR -49, FRA -36 (nur PEG-Tage), ITA 0,
+  THE-Länder +2, CEGH-Länder +3 EUR/MWh_el. Einzelne Tagesspitzen (z. B.
+  PVB Jan 2022, THE Okt 2022) vermutlich Rollierungsunterschiede.
+
+## Nachfrage GBR und TUR, LUX-Grenzflüsse (22./29. Dez 2026)
+- Neu: 1_download/24_gbr_tur_demand.py. GBR: NESO Historic Demand Data
+  2015-2025 (roh: 08. ENTSO-E/neso_demand), Last = ND + Embedded Wind +
+  Embedded Solar (vorläufig; gleiche Basis wie NESO-Erzeugung inkl.
+  dezentraler Einspeisung; nur Großbritannien). TUR: EPİAŞ rt-cons (ab
+  1.1.2016) -> load/TUR_YYYY.csv; uecm (Abrechnungsverbrauch, auch 2015) nur
+  roh zum Vergleich (Wahl offen). TUR 2015: keine Nachfrage.
+- 17_entsoe_load_flows.py: Option --borders (mit --extra). DE<->LU
+  2017-2024 vollständig (2015-16 keine ENTSO-E-Daten). BE<->LU, FR<->LU
+  nicht geladen (Download am 22. Dez wegen Schlafmodus/Speichermangel
+  abgebrochen; optional, kleine Flüsse).
+- 28, 29 neu gerechnet. Vergleich mit Ember (TWh): GBR Nachfrage 0,85-0,90
+  von Ember (UK inkl. NI; wie GBR-Erzeugung ~0,88); TUR 0,96-0,97 (2018-20),
+  1,00 (2021-24); LUX Nettoimporte 2021-24 ca. 0,7-0,8 von Ember (fehlende
+  BE/FR-Grenzen).
+- Auffällig, älter, offen: LUX-Last 2018 3,9 vs 5,1 TWh (ENTSO-E
+  unvollständig); GBR-Nettoimporte 2021-24 über Ember (z. B. 2023 26,7 vs
+  16,9), vermutlich Behandlung NI/IE-Flüsse (GB vs UK).
+
+## Entscheidungen Preise/Nachfrage bestätigt (29. Dez 2026)
+- Vom Nutzer bestätigt (vorläufige Werte vom 22. Dez gelten): (1) Vortrag
+  Hubpreise max. 7 Tage, sonst TTF mit Flag; (2) PVB ab 2018; (3) THE vor
+  Okt 2021 behalten (Flag the_pre_merger); (4) siehe unten; (5) GBR-Nachfrage
+  = ND + Embedded Wind + Embedded Solar (NESO-Schätzwerte, gleiche Basis wie
+  NESO-Erzeugung); (6) TUR 2015 ohne Nachfrage (rt-cons ab 2016);
+  (7) GBR-CO2-Preis im Hauptdesign = (EUA bis 18.5.2021, dann UKA) + CPS,
+  wie in der UK-Literatur (z. B. Abrell, Kosch & Rausch 2022, JEEM);
+  EUA für alle (L&K) als Robustheit.
+- Iberische Ausnahme (Nutzer: kontrollieren): Haupt = Dummy
+  iberian_cap_binding (ESP, PRT, 15.6.2022-26.2.2023) als Kontrolle;
+  Robustheit = (b) stetige Kompensation iberian_comp_eur_mwh =
+  max(0, (P_GN - P_RGN)/0,55), neu in 24b_hub_prices.R Abschnitt 6 /
+  25_marginal_costs.R (Mittel 106 EUR/MWh_el an 242 Tagen; 30 Tage im
+  Zeitraum mit 0), (c) ESP/PRT im Zeitraum weglassen. Preise selbst nicht
+  angepasst. Panel 119.936 x 86.
+- Hinweis: NESO-Datei enthält Flüsse je Interkonnektor (IFA, IFA2, BritNed,
+  Moyle, East-West, Nemo, NSL, ElecLink, Viking, Greenlink): Option, GBR-
+  Nettoimporte direkt aus NESO zu bilden (Abweichung zu Ember 2021-24).
+- GBR-Nettoimporte geprüft (29. Dez): Summe der NESO-Interkonnektorflüsse
+  (halbstündlich, MW x 0,5 h, positiv = Import nach GB) vs. ENTSO-E-Version
+  im Panel vs. Ember (TWh): 2021 24,9 / 25,7 / 18,8; 2022 -4,2 / -3,8 / 2,2;
+  2023 23,4 / 26,7 / 16,9; 2024 33,3 / 33,1 / 23,4. NESO und ENTSO-E
+  stimmen überein; Ember (UK) weicht ab. 2022 Nettoexport passt zur bekannten
+  Lage (GB 2022 Nettoexporteur, v. a. nach Frankreich). Ember-UK-Werte daher
+  nicht als Maßstab; Moyle (GB-NI) gehört für GB zu den Grenzflüssen.
+  Vorschlag: GBR-Nettoimporte aus NESO (gleiche Quelle wie Nachfrage und
+  Erzeugung), ENTSO-E als Prüfung. Nicht entschieden.
+
+## Datenteil abgeschlossen bis auf CYP (29. Dez 2026)
+- CHE: kein Gaskraftwerkseinsatz -> G = 0 und E = 0 korrekt (Nutzer).
+- GBR-Nettoimporte aus NESO (Nutzer): 28_daily_load_flows.R Abschnitt 3b
+  ersetzt alle Grenzflüsse mit GBR durch die NESO-Interkonnektorflüsse
+  (IFA, IFA2, ElecLink -> FRA; BritNed -> NLD; Nemo -> BEL; NSL -> NOR;
+  Viking -> DNK; Moyle, East-West, Greenlink -> IRL). Damit auch die Flüsse
+  der Nachbarn mit GB und der konsumbasierte CI aus derselben Quelle.
+- Krisenfenster: Schätzentscheidung, nicht Datenteil (Nutzer) -> später.
+- JKM/Newcastle als Instrumente: außerhalb des Rahmens, gestrichen (Nutzer).
+- CYP: Nutzer sucht eine Datenbank.
+- GBR-Nettoimporte aus NESO umgesetzt und geprüft (29. Dez): 2015-2024
+  vollständig (NESO-Datumsformat 2023 "01-Jan-23" korrigiert, Prüfung je
+  Jahr eingebaut). 2023: NESO 23,4 vs ENTSO-E 26,6 TWh, übrige Jahre <= 1,4.
+- CYP (Entscheidung des Nutzers, 29. Dez): ENTSO-E meldet für Zypern nur Öl
+  und Wind an Land (kein Solar, keine Biomasse), 24.7.2015-9.6.2022, danach
+  keine Erzeugung (API am 29. Dez geprüft; Last weiter vorhanden). Daher
+  Ember-Monatswerte als Rückfall: 29_daily_panel.R setzt für CYP jeden Tag
+  2015-2024 auf den Ember-Monats-CI (Erzeugung = Monatssumme / Tage im Monat,
+  Emissionen = CI x Erzeugung), Flag ci_ember_monthly. Robustheit:
+  Leave-one-out ohne CYP. Im Text nur die Fakten zur Meldelage nennen (keine
+  Vermutung über Gründe). Panel 121.169 x 87.

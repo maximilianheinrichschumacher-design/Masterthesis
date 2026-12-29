@@ -155,6 +155,8 @@ def main():
                     help="k/n: run only every n-th task starting at k (parallel runs)")
     ap.add_argument("--extra", action="store_true",
                     help="only the borders in EXTRA_BORDERS (16 Dec 2026)")
+    ap.add_argument("--borders", nargs="*", default=None,
+                    help="with --extra: only these borders, e.g. DE-LU (22 Dec 2026)")
     args = ap.parse_args()
     k, n = (int(x) for x in args.part.split("/"))
 
@@ -167,7 +169,9 @@ def main():
 
     tasks = []
     if args.extra:
-        tasks = [("flows", b, y) for b in EXTRA_BORDERS for y in args.years]
+        sel = [b for b in EXTRA_BORDERS
+               if args.borders is None or f"{b[0]}-{b[1]}" in args.borders]
+        tasks = [("flows", b, y) for b in sel for y in args.years]
     elif "load" in args.kinds:
         tasks += [("load", iso3, y) for iso3 in args.countries for y in args.years]
     if "flows" in args.kinds and not args.extra:

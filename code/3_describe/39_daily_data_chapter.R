@@ -512,3 +512,147 @@ write_table_notes(
     "Imports: gross imports from panel neighbours in \\% of generation plus these imports, 2017--2019. ",
     "$^{\\mathrm{a}}$~Imports from outside the panel (Ukraine, Belarus, Russia, Albania, Moldova, Malta) above 5\\,\\% of supply; not included. ",
     "Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember."))
+
+################################################################################
+# 8. Appendix table: plant efficiencies rho used in the marginal costs (20 Dec 2026)
+################################################################################
+# One fixed value per country and fuel (2_build/23_efficiency.R, rule of 7 Dec
+# 2026). Countries of the daily panel only (the ones with marginal costs).
+# rho varies by year for L&K values (Table A2, 2015-2024); shown as min--max.
+eff_y <- readRDS(file.path(dir_processed, "efficiency.rds")) |>
+  filter(fuel %in% c("gas", "hard_coal"), iso_3_code %in% unique(dp$iso_3_code))
+eff <- eff_y |>
+  group_by(iso_3_code, fuel, rho_source, coverage) |>
+  summarise(rho_lo = min(rho), rho_hi = max(rho), .groups = "drop")
+stopifnot(!anyDuplicated(eff[c("iso_3_code", "fuel")]))
+fmt_range <- function(lo, hi) if (round(lo, 3) == round(hi, 3)) fmt(lo, 3) else paste0(fmt(lo, 3), "--", fmt(hi, 3))
+lk_mean_rng <- eff_y |> group_by(fuel) |>
+  summarise(txt = fmt_range(min(rho_lk_mean), max(rho_lk_mean))) |> tibble::deframe()
+
+src_lab <- c(eurostat = "Eurostat", lk_country = "L\\&K", lk_mean = "L\\&K mean")
+eff_wide <- eff |>
+  mutate(rho = mapply(fmt_range, rho_lo, rho_hi)) |>
+  select(iso_3_code, fuel, rho, rho_source, coverage) |>
+  pivot_wider(names_from = fuel, values_from = c(rho, rho_source, coverage)) |>
+  left_join(geo, by = "iso_3_code") |>
+  arrange(geo)
+stopifnot(nrow(eff_wide) == n_distinct(dp$iso_3_code), !anyNA(eff_wide$rho_gas),
+          !anyNA(eff_wide$rho_hard_coal))
+
+eff_rows <- vapply(seq_len(nrow(eff_wide)), \(k) {
+  r <- eff_wide[k, ]
+  row_tex(tex_escape(r$geo),
+          r$rho_gas, src_lab[[r$rho_source_gas]], fmt_pct(r$coverage_gas),
+          r$rho_hard_coal, src_lab[[r$rho_source_hard_coal]], fmt_pct(r$coverage_hard_coal))
+}, character(1))
+
+write_tabular(c(
+  "\\begin{tabular}{l rlr rlr}",
+  "\\toprule",
+  " & \\multicolumn{3}{c}{Natural gas} & \\multicolumn{3}{c}{Hard coal} \\\\",
+  "\\cmidrule(lr){2-4} \\cmidrule(lr){5-7}",
+  row_tex("Country", "$\\rho$", "Source", "Cov. (\\%)", "$\\rho$", "Source", "Cov. (\\%)"),
+  "\\midrule",
+  eff_rows,
+  "\\bottomrule",
+  "\\end{tabular}"
+), "tab_efficiency.tex")
+
+n_src <- eff |> count(fuel, rho_source) |> tidyr::complete(fuel, rho_source, fill = list(n = 0L))
+n_of  <- function(f, s) n_src$n[n_src$fuel == f & n_src$rho_source == s]
+
+write_table_notes(
+  "tab_efficiency", dir_tab, label = "tab:efficiency",
+  placement = "Appendix (referred to in section 3.4, marginal costs)", size = "small",
+  caption = "Plant efficiencies used in the marginal costs",
+  notes = paste0(
+    "$\\rho$: electrical efficiency (electricity output over fuel input) by country, fuel and year, ",
+    "entering $MC_{f,i,t} = (p_{f,t} + \\eta_f\\,p^{EUA}_t)/\\rho_{f,i,y(t)}$; ranges show the lowest and highest value over 2015--2024. ",
+    "L\\&K: annual capacity-weighted values of Liebensteiner and Kimani (2026, Table A2), used where available (Czechia, Germany, Ireland, Italy, the Netherlands, Poland); ",
+    "they change only when plants come online or retire. ",
+    "Otherwise Eurostat: gross electricity production over fuel input of main-activity electricity-only plants (nrg\\_bal\\_peh GEP\\_MAPE, nrg\\_bal\\_c TI\\_EHG\\_MAPE\\_E), ",
+    "summed over 2017--2019 and fixed for all years, used if these plants produce at least 50\\,\\% of the fuel's electricity (Cov.) and at least 1\\,TWh per year; ",
+    "else the annual mean of the six L\\&K countries (L\\&K mean: gas ", lk_mean_rng[["gas"]],
+    ", hard coal ", lk_mean_rng[["hard_coal"]], "). ",
+    "Cov.: share of the fuel's electricity from electricity-only plants, 2017--2019; -- if Eurostat reports none. ",
+    "Sources of $\\rho$: gas ", n_of("gas", "eurostat"), " Eurostat, ", n_of("gas", "lk_country"), " L\\&K, ",
+    n_of("gas", "lk_mean"), " L\\&K mean; hard coal ", n_of("hard_coal", "eurostat"), " Eurostat, ",
+    n_of("hard_coal", "lk_country"), " L\\&K, ", n_of("hard_coal", "lk_mean"), " L\\&K mean. ",
+    "Eurostat values are fixed pre-war because realised efficiencies respond to dispatch. Malta is not in the daily sample. ",
+    "Sources: Eurostat, Liebensteiner and Kimani (2026)."))
+
+################################################################################
+# 9. Appendix table: our Eurostat efficiencies vs Liebensteiner & Kimani (20 Dec 2026)
+################################################################################
+# L&K (2026, Table A2) assign engineering efficiencies by fuel, turbine type and
+# vintage (their Table A1) to Platts PowerVision units, capacity-weighted. Ours
+# are realised: Eurostat output / input of electricity-only plants. Compared for
+# the six L&K countries, 2017-2019 means, whether or not our rule uses the
+# Eurostat value. Second part: agreement of the daily switch (gas dearer than
+# hard coal) computed with each set of efficiencies, same prices.
+lk_cmp <- readRDS(file.path(dir_processed, "efficiency.rds")) |>
+  filter(!is.na(rho_lk_country_1719)) |>
+  distinct(iso_3_code, fuel, lk = rho_lk_country_1719, es = rho_eurostat, cov = coverage)
+stopifnot(!anyDuplicated(lk_cmp[c("iso_3_code", "fuel")]))
+eta_gas_tc  <- 0.2008   # tCO2/MWh_th, as in 2_build/25_marginal_costs.R
+eta_coal_tc <- 0.3382
+
+rho_sw <- lk_cmp |>
+  filter(fuel != "lignite") |>
+  mutate(es = coalesce(es, lk)) |>                      # POL: no Eurostat value -> same as L&K
+  select(iso_3_code, fuel, lk, es) |>
+  pivot_wider(names_from = fuel, values_from = c(lk, es))
+sw <- readRDS(file.path(dir_processed, "mc_daily.rds")) |>
+  filter(iso_3_code %in% rho_sw$iso_3_code, !is.na(p_gas)) |>
+  left_join(rho_sw, by = "iso_3_code") |>
+  mutate(cg = p_gas + eta_gas_tc * p_eua, cc = p_coal + eta_coal_tc * p_eua,
+         d_lk = cg / lk_gas > cc / lk_hard_coal,
+         d_es = cg / es_gas > cc / es_hard_coal) |>
+  group_by(iso_3_code) |>
+  summarise(agree_all  = mean(d_lk == d_es),
+            agree_2022 = mean((d_lk == d_es)[year(date) == 2022]),
+            sh_lk = mean(d_lk), sh_es = mean(d_es), .groups = "drop")
+write.csv(lk_cmp |> mutate(diff = es - lk) |> left_join(sw, by = "iso_3_code"),
+          file.path(dir_tables, "checks", "efficiency_vs_lk_daily.csv"), row.names = FALSE)
+
+cell_lk <- function(cc, f) {
+  r <- lk_cmp[lk_cmp$iso_3_code == cc & lk_cmp$fuel == f, ]
+  if (nrow(r) == 0) return(c("--", "--"))
+  c(fmt(r$lk, 3), fmt(r$es, 3))
+}
+lk_rows <- vapply(sort(unique(lk_cmp$iso_3_code)), \(cc) {
+  s <- sw[sw$iso_3_code == cc, ]
+  row_tex(tex_escape(geo$geo[geo$iso_3_code == cc]),
+          cell_lk(cc, "gas"), cell_lk(cc, "hard_coal"), cell_lk(cc, "lignite"),
+          fmt_pct(s$agree_all), fmt_pct(s$agree_2022))
+}, character(1))
+
+d_all <- lk_cmp$es - lk_cmp$lk
+d_by  <- tapply(d_all, lk_cmp$fuel, \(x) mean(x, na.rm = TRUE))
+write_tabular(c(
+  "\\begin{tabular}{l rr rr rr rr}",
+  "\\toprule",
+  " & \\multicolumn{2}{c}{Natural gas} & \\multicolumn{2}{c}{Hard coal} & \\multicolumn{2}{c}{Lignite} & \\multicolumn{2}{c}{Same switch (\\%)} \\\\",
+  "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5} \\cmidrule(lr){6-7} \\cmidrule(lr){8-9}",
+  row_tex("Country", "L\\&K", "Eurostat", "L\\&K", "Eurostat", "L\\&K", "Eurostat", "2015--24", "2022"),
+  "\\midrule",
+  lk_rows,
+  "\\midrule",
+  row_tex("Mean difference", "", sprintf("%+.3f", d_by[["gas"]]), "", sprintf("%+.3f", d_by[["hard_coal"]]),
+          "", sprintf("%+.3f", d_by[["lignite"]]), "", ""),
+  "\\bottomrule",
+  "\\end{tabular}"
+), "tab_efficiency_vs_lk.tex")
+
+write_table_notes(
+  "tab_efficiency_vs_lk", dir_tab, label = "tab:efficiency_vs_lk",
+  placement = "Appendix, next to tab:efficiency", size = "small",
+  caption = "Plant efficiencies: Eurostat (this thesis) vs.\\ Liebensteiner and Kimani (2026)",
+  notes = paste0(
+    "Mean of 2017--2019. L\\&K: capacity-weighted engineering efficiencies by fuel, turbine type and vintage (Platts PowerVision; Liebensteiner and Kimani 2026, Tables A1--A2). ",
+    "Eurostat: realised efficiency, gross electricity production over fuel input of main-activity electricity-only plants (nrg\\_bal\\_peh, nrg\\_bal\\_c). ",
+    "For these six countries the marginal costs use the annual L\\&K values (Table~\\ref{tab:efficiency}); Eurostat values are used only for countries without an L\\&K value, so the comparison shows how close the two sources are where both exist. ",
+    "Mean absolute difference over all ", sum(!is.na(d_all)), " pairs: ", fmt(mean(abs(d_all), na.rm = TRUE), 3), ". ",
+    "-- : no Eurostat value (Poland: almost all gas and hard coal power from CHP plants) or no such plants (lignite in Ireland and the Netherlands). ",
+    "Same switch: share of days on which the indicator $\\mathbb{1}(MC_{\\text{gas}} > MC_{\\text{coal}})$ is identical under both sets of efficiencies (same daily prices; Poland identical by construction). ",
+    "Sources: Eurostat, Liebensteiner and Kimani (2026)."))

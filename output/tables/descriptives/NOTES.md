@@ -42,6 +42,46 @@ One section per table: file, placement, suggested label, caption and notes, and 
 \end{table}
 ```
 
+## tab_efficiency.tex
+
+- **file:** `tab_efficiency.tex`
+- **placement:** Appendix (referred to in section 3.4, marginal costs)
+- **label:** `tab:efficiency`
+- **caption:** Plant efficiencies used in the marginal costs
+- **notes:** $\rho$: electrical efficiency (electricity output over fuel input) by country, fuel and year, entering $MC_{f,i,t} = (p_{f,t} + \eta_f\,p^{EUA}_t)/\rho_{f,i,y(t)}$; ranges show the lowest and highest value over 2015--2024. L\&K: annual capacity-weighted values of Liebensteiner and Kimani (2026, Table A2), used where available (Czechia, Germany, Ireland, Italy, the Netherlands, Poland); they change only when plants come online or retire. Otherwise Eurostat: gross electricity production over fuel input of main-activity electricity-only plants (nrg\_bal\_peh GEP\_MAPE, nrg\_bal\_c TI\_EHG\_MAPE\_E), summed over 2017--2019 and fixed for all years, used if these plants produce at least 50\,\% of the fuel's electricity (Cov.) and at least 1\,TWh per year; else the annual mean of the six L\&K countries (L\&K mean: gas 0.549--0.560, hard coal 0.408--0.423). Cov.: share of the fuel's electricity from electricity-only plants, 2017--2019; -- if Eurostat reports none. Sources of $\rho$: gas 7 Eurostat, 6 L\&K, 22 L\&K mean; hard coal 7 Eurostat, 6 L\&K, 22 L\&K mean. Eurostat values are fixed pre-war because realised efficiencies respond to dispatch. Malta is not in the daily sample. Sources: Eurostat, Liebensteiner and Kimani (2026).
+
+```latex
+\begin{table}[htbp]
+  \centering
+  \caption{Plant efficiencies used in the marginal costs}
+  \label{tab:efficiency}
+  \small
+  \input{output/tables/descriptives/tab_efficiency}
+  \par\medskip
+  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} $\rho$: electrical efficiency (electricity output over fuel input) by country, fuel and year, entering $MC_{f,i,t} = (p_{f,t} + \eta_f\,p^{EUA}_t)/\rho_{f,i,y(t)}$; ranges show the lowest and highest value over 2015--2024. L\&K: annual capacity-weighted values of Liebensteiner and Kimani (2026, Table A2), used where available (Czechia, Germany, Ireland, Italy, the Netherlands, Poland); they change only when plants come online or retire. Otherwise Eurostat: gross electricity production over fuel input of main-activity electricity-only plants (nrg\_bal\_peh GEP\_MAPE, nrg\_bal\_c TI\_EHG\_MAPE\_E), summed over 2017--2019 and fixed for all years, used if these plants produce at least 50\,\% of the fuel's electricity (Cov.) and at least 1\,TWh per year; else the annual mean of the six L\&K countries (L\&K mean: gas 0.549--0.560, hard coal 0.408--0.423). Cov.: share of the fuel's electricity from electricity-only plants, 2017--2019; -- if Eurostat reports none. Sources of $\rho$: gas 7 Eurostat, 6 L\&K, 22 L\&K mean; hard coal 7 Eurostat, 6 L\&K, 22 L\&K mean. Eurostat values are fixed pre-war because realised efficiencies respond to dispatch. Malta is not in the daily sample. Sources: Eurostat, Liebensteiner and Kimani (2026).\end{minipage}
+\end{table}
+```
+
+## tab_efficiency_vs_lk.tex
+
+- **file:** `tab_efficiency_vs_lk.tex`
+- **placement:** Appendix, next to tab:efficiency
+- **label:** `tab:efficiency_vs_lk`
+- **caption:** Plant efficiencies: Eurostat (this thesis) vs.\ Liebensteiner and Kimani (2026)
+- **notes:** Mean of 2017--2019. L\&K: capacity-weighted engineering efficiencies by fuel, turbine type and vintage (Platts PowerVision; Liebensteiner and Kimani 2026, Tables A1--A2). Eurostat: realised efficiency, gross electricity production over fuel input of main-activity electricity-only plants (nrg\_bal\_peh, nrg\_bal\_c). For these six countries the marginal costs use the annual L\&K values (Table~\ref{tab:efficiency}); Eurostat values are used only for countries without an L\&K value, so the comparison shows how close the two sources are where both exist. Mean absolute difference over all 13 pairs: 0.025. -- : no Eurostat value (Poland: almost all gas and hard coal power from CHP plants) or no such plants (lignite in Ireland and the Netherlands). Same switch: share of days on which the indicator $\mathbb{1}(MC_{\text{gas}} > MC_{\text{coal}})$ is identical under both sets of efficiencies (same daily prices; Poland identical by construction). Sources: Eurostat, Liebensteiner and Kimani (2026).
+
+```latex
+\begin{table}[htbp]
+  \centering
+  \caption{Plant efficiencies: Eurostat (this thesis) vs.\ Liebensteiner and Kimani (2026)}
+  \label{tab:efficiency_vs_lk}
+  \small
+  \input{output/tables/descriptives/tab_efficiency_vs_lk}
+  \par\medskip
+  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} Mean of 2017--2019. L\&K: capacity-weighted engineering efficiencies by fuel, turbine type and vintage (Platts PowerVision; Liebensteiner and Kimani 2026, Tables A1--A2). Eurostat: realised efficiency, gross electricity production over fuel input of main-activity electricity-only plants (nrg\_bal\_peh, nrg\_bal\_c). For these six countries the marginal costs use the annual L\&K values (Table~\ref{tab:efficiency}); Eurostat values are used only for countries without an L\&K value, so the comparison shows how close the two sources are where both exist. Mean absolute difference over all 13 pairs: 0.025. -- : no Eurostat value (Poland: almost all gas and hard coal power from CHP plants) or no such plants (lignite in Ireland and the Netherlands). Same switch: share of days on which the indicator $\mathbb{1}(MC_{\text{gas}} > MC_{\text{coal}})$ is identical under both sets of efficiencies (same daily prices; Poland identical by construction). Sources: Eurostat, Liebensteiner and Kimani (2026).\end{minipage}
+\end{table}
+```
+
 ## tab_exposure_by_country.tex
 
 - **file:** `tab_exposure_by_country.tex`
@@ -101,6 +141,26 @@ One section per table: file, placement, suggested label, caption and notes, and 
 \end{table}
 ```
 
+## tab_hub_mc_diff.tex
+
+- **file:** `tab_hub_mc_diff.tex`
+- **placement:** Data chapter, prices (or appendix)
+- **label:** `tab:hub_mc_diff`
+- **caption:** Marginal cost of gas power with regional hub prices
+- **notes:** Countries whose assigned hub is not TTF (15 of 36); all others use TTF in both versions. Hub assignment along the gas network (largest European pipeline source in 2021, followed to a hub; LNG = TTF). MC gas $= (p_\mathrm{gas} + 0.2008\, p_{\mathrm{CO}_2})/\rho_\mathrm{gas}$, same efficiency and carbon price in both versions; yearly mean of the daily difference on days with a hub quote. -- : no hub quote in that year. $^{\mathrm{a}}$~Hub quotes on part of the year only (start of the series or gaps). Gas dearer: share of days in 2022 on which MC gas exceeds MC hard coal, with TTF and with the hub price. Sources: Databento (ICE settlements), MIBGAS, investing.com, ECB.
+
+```latex
+\begin{table}[htbp]
+  \centering
+  \caption{Marginal cost of gas power with regional hub prices}
+  \label{tab:hub_mc_diff}
+  \small
+  \input{output/tables/descriptives/tab_hub_mc_diff}
+  \par\medskip
+  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} Countries whose assigned hub is not TTF (15 of 36); all others use TTF in both versions. Hub assignment along the gas network (largest European pipeline source in 2021, followed to a hub; LNG = TTF). MC gas $= (p_\mathrm{gas} + 0.2008\, p_{\mathrm{CO}_2})/\rho_\mathrm{gas}$, same efficiency and carbon price in both versions; yearly mean of the daily difference on days with a hub quote. -- : no hub quote in that year. $^{\mathrm{a}}$~Hub quotes on part of the year only (start of the series or gaps). Gas dearer: share of days in 2022 on which MC gas exceeds MC hard coal, with TTF and with the hub price. Sources: Databento (ICE settlements), MIBGAS, investing.com, ECB.\end{minipage}
+\end{table}
+```
+
 ## tab_samples.tex
 
 - **file:** `tab_samples.tex`
@@ -126,7 +186,7 @@ One section per table: file, placement, suggested label, caption and notes, and 
 - **placement:** Main text, section 3.8
 - **label:** `tab:summary_daily`
 - **caption:** Summary statistics of the daily panel
-- **notes:** Panel A: country-days with complete generation data (119,527 in 2015--2024); N counts all years. Demand and net imports only on days with 24 hours of load data. Panel B: front-month closing prices, one value per calendar day (last close carried forward). Panel C: one value per country. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember, ERA5 (C3S), investing.com, ECB, Eurostat.
+- **notes:** Panel A: country-days with complete generation data (120,828 in 2015--2024); N counts all years. Demand and net imports only on days with 24 hours of load data. Panel B: front-month closing prices, one value per calendar day (last close carried forward). Panel C: one value per country. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember, ERA5 (C3S), investing.com, ECB, Eurostat.
 
 ```latex
 \begin{table}[htbp]
@@ -135,7 +195,7 @@ One section per table: file, placement, suggested label, caption and notes, and 
   \label{tab:summary_daily}
   \input{output/tables/descriptives/tab_summary_daily}
   \par\medskip
-  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} Panel A: country-days with complete generation data (119,527 in 2015--2024); N counts all years. Demand and net imports only on days with 24 hours of load data. Panel B: front-month closing prices, one value per calendar day (last close carried forward). Panel C: one value per country. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember, ERA5 (C3S), investing.com, ECB, Eurostat.\end{minipage}
+  \begin{minipage}{\linewidth}\footnotesize \textit{Notes:} Panel A: country-days with complete generation data (120,828 in 2015--2024); N counts all years. Demand and net imports only on days with 24 hours of load data. Panel B: front-month closing prices, one value per calendar day (last close carried forward). Panel C: one value per country. Sources: ENTSO-E, NESO, EPİAŞ, NED.nl, Ember, ERA5 (C3S), investing.com, ECB, Eurostat.\end{minipage}
 \end{table}
 ```
 

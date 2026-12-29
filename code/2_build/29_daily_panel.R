@@ -15,7 +15,8 @@
 #            - Cap_i is the current version (rebuild with oil-only and
 #              peat-only plants, GBR and CHE pending)
 #
-# Base: daily_ci (one row per country and UTC day with ENTSO-E data).
+# Base: daily_ci (one row per country and UTC day with ENTSO-E data);
+#       CYP: Ember monthly CI on every day (29 Dec 2026, flag ci_ember_monthly).
 # Output: data/processed/daily_panel.rds
 ################################################################################
 
@@ -26,6 +27,31 @@ weather_daily <- readRDS(file.path(dir_processed, "weather_daily.rds"))
 mc_daily      <- readRDS(file.path(dir_processed, "mc_daily.rds"))
 load_flows    <- readRDS(file.path(dir_processed, "daily_load_flows.rds"))
 country_vars  <- readRDS(file.path(dir_processed, "country_vars.rds"))
+
+# ---- CYP: Ember monthly fallback (decision 29 Dec 2026) ---------------------------
+# ENTSO-E reports for Cyprus only oil and onshore wind (no solar, no biomass),
+# 24 Jul 2015 - 9 Jun 2022, and no generation at all afterwards (API checked
+# 29 Dec 2026; load is still reported). CYP therefore takes Ember's monthly
+# CI for every day of the month (2015-2024); daily generation = Ember monthly
+# total generation / days in month; emissions = CI x generation. Flag
+# ci_ember_monthly. Robustness: leave-one-out without CYP (estimation).
+ember_cyp <- readRDS(file.path(dir_processed, "final_panel.rds")) |>
+  filter(iso_3_code == "CYP", year %in% 2015:2024) |>
+  transmute(ym = date, ci_m = ci_gen, gen_m = generation_t_wh_total_generation)
+stopifnot(nrow(ember_cyp) == 120, !anyNA(ember_cyp$ci_m), !anyNA(ember_cyp$gen_m))
+cyp_daily <- tibble(iso_3_code = "CYP",
+                    date = seq(as.Date("2015-01-01"), as.Date("2024-12-31"), by = "day")) |>
+  mutate(ym = floor_date(date, "month")) |>
+  left_join(ember_cyp, by = "ym") |>
+  transmute(iso_3_code, date,
+            gen_twh = gen_m / days_in_month(date), ci = ci_m,
+            emis_kt = ci * gen_twh,                 # g/kWh x TWh = kt
+            share_ef_fallback = NA_real_, hours = 24, complete = TRUE,
+            ci_ember_monthly = TRUE)
+daily_ci <- daily_ci |>
+  filter(iso_3_code != "CYP") |>
+  mutate(ci_ember_monthly = FALSE) |>
+  bind_rows(cyp_daily)
 
 key <- c("iso_3_code", "date")
 for (d in list(daily_ci, weather_daily, mc_daily, load_flows)) stopifnot(!anyDuplicated(d[, key]))

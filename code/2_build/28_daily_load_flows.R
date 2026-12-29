@@ -25,7 +25,8 @@
 #           imp_panel_twh, imp_emis_kt, imp_outside_twh, imp_ci_filled_twh
 #           n_dir_data     directed borders with any data on that day
 #           n_dir_full     directed borders with 24 h on that day
-#         data/processed/daily_border_flows.rds  directed border x day (MWh, hours)
+#         data/processed/daily_border_flows.rds  directed border x day (MWh, hours);
+#           borders with GBR from NESO interconnector flows (section 3b, 29 Dec 2026)
 #         output/tables/checks/load_flows_coverage_year.csv
 ################################################################################
 
@@ -111,6 +112,57 @@ border_flows <- map_dfr(flow_files, \(f) {
   arrange(from, to, date)
 
 stopifnot(!anyNA(border_flows$from), !anyNA(border_flows$to))
+
+# 3b. GBR borders from NESO (decision 29 Dec 2026) ------------------------------
+# All directed borders with GBR are replaced by the interconnector flows in
+# NESO's Historic Demand Data (raw_dir/08. ENTSO-E/neso_demand, downloaded by
+# 1_download/24_gbr_tur_demand.py): the same source as GBR demand and
+# generation (Great Britain), every interconnector, half-hourly. NESO sign:
+# positive = import into GB. Links are summed per neighbour and half hour, then
+# split into the two directions (as ENTSO-E physical flows per border).
+# Moyle (GB - Northern Ireland) counts as a border with IRL (all-island
+# market). ENTSO-E GBR flows agreed within ~1-3 TWh/yr (decisions_log 29 Dec).
+neso_link <- c(IFA = "FRA", IFA2 = "FRA", ELECLINK = "FRA", BRITNED = "NLD", NEMO = "BEL",
+               NSL = "NOR", VIKING = "DNK", MOYLE = "IRL", EAST_WEST = "IRL", GREENLINK = "IRL")
+neso_files <- file.path(raw_dir, "08. ENTSO-E", "neso_demand", sprintf("demanddata_%d.csv", 2015:2025))
+stopifnot(all(file.exists(neso_files)))
+neso_flows <- map_dfr(neso_files, \(f) {
+  d <- read_csv(f, show_col_types = FALSE, progress = FALSE, col_types = cols(.default = "c"))
+  names(d) <- toupper(names(d))
+  # formats differ by year: 2015-01-01, 01-JAN-2015, 01-Jan-23 (two-digit year)
+  day <- parse_date_time(d$SETTLEMENT_DATE, orders = c("Ymd", "dmy"))
+  yr  <- as.integer(str_extract(basename(f), "[0-9]{4}"))
+  stopifnot(!anyNA(day), all(year(day) == yr))
+  t0  <- force_tz(as.POSIXct(as.Date(day)), "Europe/London")        # local midnight
+  d |>
+    mutate(time_utc = with_tz(t0, "UTC") + (as.numeric(SETTLEMENT_PERIOD) - 1) * 1800) |>
+    select(time_utc, any_of(paste0(names(neso_link), "_FLOW"))) |>
+    pivot_longer(-time_utc, names_to = "link", values_to = "mw") |>
+    mutate(mw = as.numeric(mw), neighbour = neso_link[str_remove(link, "_FLOW$")])
+})
+gbr_borders <- neso_flows |>
+  group_by(neighbour, time_utc) |>
+  summarise(mw = if (all(is.na(mw))) NA_real_ else sum(mw, na.rm = TRUE), .groups = "drop") |>
+  distinct(neighbour, time_utc, .keep_all = TRUE) |>
+  mutate(date = as.Date(time_utc, tz = "UTC")) |>
+  group_by(neighbour, date) |>
+  summarise(hours = 0.5 * sum(!is.na(mw)),
+            imp = 0.5 * sum(pmax(mw, 0), na.rm = TRUE),     # neighbour -> GBR
+            exp = 0.5 * sum(pmax(-mw, 0), na.rm = TRUE),    # GBR -> neighbour
+            .groups = "drop") |>
+  filter(year(date) %in% 2015:2024)
+gbr_borders <- bind_rows(
+  gbr_borders |> transmute(from = neighbour, to = "GBR", date, hours, mwh = imp),
+  gbr_borders |> transmute(from = "GBR", to = neighbour, date, hours, mwh = exp))
+cat("GBR borders: ENTSO-E vs NESO, net imports into GBR by year (TWh):\n")
+bind_rows(entsoe = border_flows |> filter(from == "GBR" | to == "GBR"), neso = gbr_borders, .id = "src") |>
+  mutate(sgn = if_else(to == "GBR", 1, -1)) |>
+  group_by(src, year = year(date)) |> summarise(net = round(sum(sgn * mwh, na.rm = TRUE) / 1e6, 1), .groups = "drop") |>
+  pivot_wider(names_from = src, values_from = net) |> print(n = 20)
+border_flows <- border_flows |>
+  filter(from != "GBR", to != "GBR") |>
+  bind_rows(gbr_borders) |>
+  arrange(from, to, date)
 
 # Active directed borders: borders with any data in that year. The download
 # list also holds borders that never report (e.g. DE_IT); counting those

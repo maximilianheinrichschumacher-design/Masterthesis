@@ -63,6 +63,20 @@ Title, subtitle and caption removed from each PDF (draft text for the LaTeX capt
 - **subtitle:** Gas share of generation G_i against dirtier-than-gas capacity share Cap_i, 2017–2019; dashed: medians; ochre: above both medians (n = 6); correlation -0.38
 - **caption:** Daily sample, 35 countries. Sources: Eurostat nrg_bal_peh, nrg_inf_epc, ENTSO-E (GBR, CHE capacity), Ember.
 
+## hub_minus_ttf.pdf
+
+- **label:** `fig:hub_minus_ttf`
+- **title:** Gas hub prices relative to TTF
+- **subtitle:** Front-month price minus TTF front month, EUR/MWh, 7-day mean; below 0: cheaper than TTF
+- **caption:** Sources: Databento (ICE settlement prices: THE, PSV, CEGH, PEG, NBP), MIBGAS (PVB month-ahead, last price), investing.com (TTF). NBP converted from pence/therm with the ECB GBP/EUR rate. Gaps: no quote (PEG before June 2022 and Feb-June 2023; CEGH before Aug 2019).
+
+## mc_gas_diff_2022.pdf
+
+- **label:** `fig:mc_gas_diff_2022`
+- **title:** Marginal cost of gas power with hub prices instead of TTF, 2022
+- **subtitle:** Mean difference MC gas (hub) minus MC gas (TTF), EUR/MWh_el; countries with a non-TTF hub
+- **caption:** Same efficiencies and carbon prices in both versions. FRA: days with a PEG quote only (from 20 June 2022). All other countries are assigned to TTF (difference 0).
+
 ## ru_share_flows_vs_eurostat.pdf
 
 - **label:** `fig:ru_share_flows_vs_eurostat`
